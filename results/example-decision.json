@@ -1,0 +1,35 @@
+{
+  "claim_id": "CLM-SYN-001",
+  "decision": "covered",
+  "coverage_assessment": "covered",
+  "coverage_context": {
+    "date_in_force": true,
+    "collision_line": true
+  },
+  "route": "automatic",
+  "route_reasons": [
+    "covered_collision"
+  ],
+  "fraud_risk": "low",
+  "fraud_score": 0.0,
+  "fraud_signals": [],
+  "eligible_amount_cents": 155000,
+  "eligible_amount_eur": 1550.0,
+  "citations": [
+    "ev-form-incident",
+    "ev-policy-terms",
+    "ev-repair-date",
+    "ev-repair-total",
+    "ev-repair-scope",
+    "ev-fixture-image-0",
+    "ev-clause-c-01",
+    "ev-clause-c-05",
+    "C-01",
+    "C-05"
+  ],
+  "confidence": null,
+  "evidence_completeness": "sufficient",
+  "explanation": "The collision is covered. The eligible repair estimate less the deductible yields EUR 1550.00.",
+  "needs_human_review": false,
+  "profile": "fixture"
+}
