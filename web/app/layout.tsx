@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Shell from "./shell";
 import "./styles.css";
+import "./shell.css";
+import "./dashboard.css";
 
 export const metadata: Metadata = {
   title: { default: "VeriClaim", template: "%s | VeriClaim" },
@@ -11,19 +13,7 @@ export default function Layout({ children }: Readonly<{ children: React.ReactNod
   return (
     <html lang="en">
       <body>
-        <header className="site-header">
-          <div className="site-inner">
-            <Link className="wordmark" href="/">
-              <span className="logomark" aria-hidden="true">✓</span>
-              VeriClaim
-            </Link>
-            <nav aria-label="Main navigation">
-              <Link href="/">New claim</Link>
-              <Link href="/reviews">Review queue</Link>
-            </nav>
-          </div>
-        </header>
-        <main className="site-inner content">{children}</main>
+        <Shell>{children}</Shell>
       </body>
     </html>
   );

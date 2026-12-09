@@ -17,6 +17,7 @@ from .arbiter import Evidence
 from .contracts import (
     DraftLetterResponse,
     DecisionResponse,
+    DocumentIntakeResponse,
     FixtureClaimRequest,
     FixtureClaimResponse,
     FixtureNotFoundResponse,
@@ -33,12 +34,13 @@ from .letters import render_draft
 from .model_gateway import ModelGatewayError, model_enabled
 from .model_proposal import propose_decision
 from .pipeline import PreparedEvaluation, UnknownFixtureError, get_fixture_claim, prepare_claim, prepare_uploaded_claim
+from .semantic_assessment import assess_claim, assessment_enabled
 from .verification_runner import VerifierUnavailable, verify_decision
 from .verifier import VerificationError
 from .vision import VisionResult, vision_evidence
 
 
-DATA_ROOT = Path(__file__).resolve().parents[2] / "data"
+DATA_ROOT = Path(os.environ.get("VERICLAIM_DATA_ROOT") or Path(__file__).resolve().parents[2] / "data").resolve()
 RUNTIME_ROOT = Path(os.environ.get("VERICLAIM_RUNTIME_DIR", str(DATA_ROOT / "raw" / "vericlaim-runtime")))
 VAULT_ROOT = RUNTIME_ROOT / "vault"
 DB_PATH = RUNTIME_ROOT / "claims.sqlite3"
@@ -47,7 +49,7 @@ VERIFIER_MODE = os.environ.get("VERICLAIM_VERIFIER_MODE", "process")
 app = FastAPI(
     title="VeriClaim",
     version="0.1.0",
-    description="Evaluate a synthetic claim with its bundled estimate or an uploaded text-layer or scanned PDF.",
+    description="Evaluate a synthetic claim with fixture evidence, an uploaded estimate or a photo and vision result.",
 )
 
 
@@ -85,7 +87,7 @@ def evaluate_fixture(request: FixtureClaimRequest, response: Response) -> Fixtur
                 "multipart/form-data": {
                     "schema": {
                         "type": "object",
-                        "required": ["claim_json", "estimate"],
+                        "required": ["claim_json"],
                         "properties": {
                             "claim_json": {
                                 "type": "string",
@@ -96,6 +98,11 @@ def evaluate_fixture(request: FixtureClaimRequest, response: Response) -> Fixtur
                                 ),
                             },
                             "estimate": {"type": "string", "format": "binary"},
+                            "photo": {
+                                "type": "string",
+                                "format": "binary",
+                                "description": "JPEG, PNG or WebP. Supply an estimate, a photo, or both.",
+                            },
                             "vision_json": {
                                 "type": "string",
                                 "description": "Optional VisionResult v1 JSON from the external specialist.",
@@ -107,20 +114,23 @@ def evaluate_fixture(request: FixtureClaimRequest, response: Response) -> Fixtur
         }
     },
 )
-async def upload_estimate(request: Request, response: Response) -> UploadedClaimResponse:
-    """Evaluate a fixture using an uploaded estimate and optional vision evidence."""
+async def upload_evidence(request: Request, response: Response) -> UploadedClaimResponse:
+    """Evaluate a fixture with a replacement estimate, a photo, or both."""
     intake.check_upload_envelope(request)
     async with request.form(
-        max_files=1, max_fields=2, max_part_size=intake.MAX_VISION_JSON_BYTES,
+        max_files=2, max_fields=2, max_part_size=intake.MAX_VISION_JSON_BYTES,
     ) as form:
         claim_json = form.get("claim_json")
         estimate = form.get("estimate")
+        photo = form.get("photo")
         vision_json = form.get("vision_json")
         if (
-            set(form) - {"claim_json", "estimate", "vision_json"}
+            set(form) - {"claim_json", "estimate", "photo", "vision_json"}
             or len(form.multi_items()) != len(form)
             or not isinstance(claim_json, str)
-            or not isinstance(estimate, UploadFile)
+            or (estimate is None and photo is None)
+            or (estimate is not None and not isinstance(estimate, UploadFile))
+            or (photo is not None and not isinstance(photo, UploadFile))
             or (vision_json is not None and not isinstance(vision_json, str))
         ):
             raise HTTPException(422, detail={"code": "invalid_upload_fields"})
@@ -131,6 +141,8 @@ async def upload_estimate(request: Request, response: Response) -> UploadedClaim
         except ValidationError:
             raise HTTPException(422, detail={"code": "invalid_claim_json"}) from None
         vision = _read_vision(selected, vision_json)
+        if vision is not None and vision.image_sha256 is not None and photo is None:
+            raise HTTPException(422, detail={"code": "vision_photo_required"})
         try:
             claim = await run_in_threadpool(get_fixture_claim, DATA_ROOT, selected.fixture_id)
         except UnknownFixtureError:
@@ -138,8 +150,9 @@ async def upload_estimate(request: Request, response: Response) -> UploadedClaim
                 404, detail={"code": "fixture_not_found", "message": "Unknown synthetic claim ID."},
             ) from None
 
-        content = await estimate.read(intake.MAX_PDF_BYTES + 1)
-        result, run_id = await run_in_threadpool(_evaluate_pdf, claim, content, estimate.content_type, vision)
+        estimate_file = (await estimate.read(intake.MAX_PDF_BYTES + 1), estimate.content_type) if estimate else None
+        photo_file = (await photo.read(intake.MAX_PHOTO_BYTES + 1), photo.content_type) if photo else None
+        result, run_id = await run_in_threadpool(_evaluate_upload, claim, estimate_file, photo_file, vision)
     _set_run_headers(response, run_id)
     return result
 
@@ -156,6 +169,7 @@ def _verify_and_save(
     run_id = uuid4().hex
     result = response.model_dump(mode="json")
     stages = dict(model_stages or {})
+    assessment = None
     try:
         public_evidence = result["evidence_store"]
         if (
@@ -187,11 +201,20 @@ def _verify_and_save(
             receipt = verify_decision(
                 run_id, evaluation.snapshot, evaluation.contract_sha256, baseline, mode=VERIFIER_MODE,
             )
+        if model_enabled() and assessment_enabled():
+            try:
+                assessment = assess_claim(run_id, evaluation.snapshot, evaluation.contract_sha256, baseline)
+            except ModelGatewayError as exc:
+                stages["contract"] = exc.code
+            else:
+                stages["contract"] = "grounded"
     except VerificationError:
         raise HTTPException(500, detail={"code": "verification_rejected"}) from None
     except VerifierUnavailable:
         raise HTTPException(503, detail={"code": "verifier_unavailable"}) from None
     saved = {**result, "verification": receipt}
+    if assessment is not None:
+        saved["semantic_assessment"] = assessment.model_dump(mode="json")
     if stages:
         saved["model_stages"] = stages
     return store.save_run(DB_PATH, saved, run_id=run_id)
@@ -235,24 +258,28 @@ def draft_letter(run_id: str) -> DraftLetterResponse:
 
 
 @app.get("/api/claims/{run_id}/attachments/{attachment_id}")
-def download_estimate(run_id: str, attachment_id: str) -> FileResponse:
-    saved = _get_run(run_id)
-    if (
-        saved.document is None
-        or saved.document.attachment_id != attachment_id
-        or not re.fullmatch(r"att-[0-9a-f]{32}", attachment_id)
-    ):
+def download_attachment(run_id: str, attachment_id: str) -> FileResponse:
+    if not re.fullmatch(r"att-[0-9a-f]{32}", attachment_id):
         raise HTTPException(404, detail={"code": "attachment_not_found"})
-    path = VAULT_ROOT / f"{attachment_id}.pdf"
+    saved = _get_run(run_id)
+    if saved.document is not None and saved.document.attachment_id == attachment_id:
+        content_type, extension, filename = "application/pdf", ".pdf", "estimate.pdf"
+    elif saved.photo is not None and saved.photo.attachment_id == attachment_id:
+        content_type = saved.photo.content_type
+        extension = intake.PHOTO_EXTENSIONS[content_type]
+        filename = None
+    else:
+        raise HTTPException(404, detail={"code": "attachment_not_found"})
+    path = VAULT_ROOT / f"{attachment_id}{extension}"
     if not path.is_file():
         raise HTTPException(404, detail={"code": "attachment_not_found"})
     return FileResponse(
-        path, media_type="application/pdf", filename="estimate.pdf",
+        path, media_type=content_type, filename=filename,
         headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"},
     )
 
 
-def _read_vision(claim: UploadClaimRequest, vision_json: str | None) -> Evidence | None:
+def _read_vision(claim: UploadClaimRequest, vision_json: str | None) -> VisionResult | None:
     if vision_json is None:
         if claim.vision_run_id is not None or claim.vision_attachment_id is not None:
             raise HTTPException(422, detail={"code": "missing_vision_result"})
@@ -263,32 +290,57 @@ def _read_vision(claim: UploadClaimRequest, vision_json: str | None) -> Evidence
         raise HTTPException(422, detail={"code": "invalid_vision_result"}) from None
     if (result.run_id, result.attachment_id) != (claim.vision_run_id, claim.vision_attachment_id):
         raise HTTPException(422, detail={"code": "vision_reference_mismatch"})
-    return vision_evidence(result)
+    return result
 
 
-def _evaluate_pdf(
-    claim: Claim, content: bytes, content_type: str | None, vision: Evidence | None,
+def _evaluate_upload(
+    claim: Claim,
+    estimate_file: tuple[bytes, str | None] | None,
+    photo_file: tuple[bytes, str | None] | None,
+    vision: VisionResult | None,
 ) -> tuple[UploadedClaimResponse, str]:
-    attachment_id, path = intake.store_pdf(VAULT_ROOT, content, content_type)
-    reason = None
+    photo = None
+    document = None
+    stored_paths: list[Path] = []
     model_stages: dict[str, str] = {}
     try:
-        estimate = read_pdf_estimate(path, attachment_id=attachment_id, model_stages=model_stages)
-    except DocumentError as exc:
-        reason = exc.code
-        estimate = None
+        if photo_file is not None:
+            content, content_type = photo_file
+            photo, path = intake.store_photo(VAULT_ROOT, content, content_type, vision)
+            stored_paths.append(path)
 
-    try:
-        evaluation = prepare_uploaded_claim(DATA_ROOT, claim, estimate, reason, vision)
+        if vision is not None:
+            photo_evidence = vision_evidence(vision, attachment_id=photo.attachment_id if photo else None)
+        elif photo is not None:
+            photo_evidence = Evidence(
+                "ev-supplied-vision", "image", photo.attachment_id,
+                "The submitted photo has no attached vision result.",
+                {"evidence_kind": "observation", "status": "model_unavailable", "observed_damage_parts": []},
+                0.0,
+            )
+        else:
+            photo_evidence = None
+
+        if estimate_file is None:
+            evaluation = prepare_claim(DATA_ROOT, claim.claim_id, vision=photo_evidence)
+        else:
+            attachment_id, path = intake.store_pdf(VAULT_ROOT, *estimate_file)
+            stored_paths.append(path)
+            try:
+                estimate = read_pdf_estimate(path, attachment_id=attachment_id, model_stages=model_stages)
+                reason = None
+            except DocumentError as exc:
+                estimate = None
+                reason = exc.code
+            document = DocumentIntakeResponse(
+                attachment_id=attachment_id, status="needs_review" if reason else "extracted", reason=reason,
+            )
+            evaluation = prepare_uploaded_claim(DATA_ROOT, claim, estimate, reason, photo_evidence)
         result = UploadedClaimResponse.model_validate({
-            **evaluation.result,
-            "document": {
-                "attachment_id": attachment_id,
-                "status": "needs_review" if reason else "extracted",
-                "reason": reason,
-            },
+            **evaluation.result, "document": document, "photo": photo,
         })
         return result, _verify_and_save(evaluation, result, model_stages)
     except Exception:
-        path.unlink(missing_ok=True)
+        for path in stored_paths:
+            path.unlink(missing_ok=True)
         raise

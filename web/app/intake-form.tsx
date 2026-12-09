@@ -1,20 +1,98 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { fixtureIds } from "../lib/contracts";
+import { DamagePreview, damageSample } from "./damage-preview";
+import { Icon } from "./icons";
 
-const fixtureIds = ["CLM-SYN-001", "CLM-SYN-002", "CLM-SYN-003", "CLM-SYN-004"];
+const acceptedImages = new Set(["image/jpeg", "image/png", "image/webp"]);
+const fileLimits = { photo: 10 * 1024 * 1024, estimate: 5 * 1024 * 1024, vision: 32 * 1024 };
+type FileKind = keyof typeof fileLimits;
 
 const inputErrors: Record<number, string> = {
-  413: "This estimate exceeds the upload limit.",
-  415: "Choose a PDF estimate.",
-  422: "Check the case selection and estimate, then try again.",
+  413: "An attachment exceeds the upload limit.",
+  415: "Choose a supported photo, PDF estimate, or vision JSON file.",
+  422: "Check the selected claim and attached files, then try again.",
 };
 
-export default function IntakeForm() {
+const attachmentErrors: Record<string, string> = {
+  animated_photo_unsupported: "Choose a still vehicle photo.",
+  invalid_photo: "This file could not be read as a vehicle photo.",
+  photo_dimensions_too_large: "Choose a photo up to 10,000 pixels on either side and 20 megapixels.",
+  photo_type_mismatch: "The photo contents do not match its file type.",
+  invalid_vision_result: "The vision JSON does not match the VisionResult v1 format.",
+  vision_reference_mismatch: "The vision result IDs do not match the submitted IDs.",
+  vision_dimensions_mismatch: "The vision result dimensions do not match this photo.",
+  vision_image_mismatch: "This photo does not match the file used to generate the vision result.",
+  vision_photo_required: "Choose the vehicle photo for this vision result.",
+};
+
+function fileKind(file: File): FileKind | undefined {
+  if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) return "estimate";
+  if (file.type === "application/json" || /\.json$/i.test(file.name)) return "vision";
+  if (acceptedImages.has(file.type) || /\.(jpeg|jpg|png|webp)$/i.test(file.name)) return "photo";
+}
+
+function visionReferences(raw: string): { vision_run_id: string; vision_attachment_id: string } {
+  let vision: unknown;
+  try {
+    vision = JSON.parse(raw);
+  } catch {
+    throw new Error("The vision result is not valid JSON.");
+  }
+  if (!vision || typeof vision !== "object" ||
+    !("schema_version" in vision) || vision.schema_version !== 1 ||
+    !("run_id" in vision) || typeof vision.run_id !== "string" ||
+    !("attachment_id" in vision) || typeof vision.attachment_id !== "string") {
+    throw new Error("Choose a VisionResult v1 JSON file with run and attachment IDs.");
+  }
+  return { vision_run_id: vision.run_id, vision_attachment_id: vision.attachment_id };
+}
+
+export default function IntakeForm({ fixtureId }: { fixtureId?: string }) {
   const router = useRouter();
+  const fileInput = useRef<HTMLInputElement>(null);
+  const photoDialog = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [estimate, setEstimate] = useState<File | null>(null);
+  const [vision, setVision] = useState<File | null>(null);
+  const [previewPhoto, setPreviewPhoto] = useState<{ file: File; url: string } | null>(null);
+
+  useEffect(() => {
+    if (!photo) return;
+    const url = URL.createObjectURL(photo);
+    setPreviewPhoto({ file: photo, url });
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
+
+  function chooseFiles(files: FileList | null) {
+    if (!files?.length || busy) return;
+    setError("");
+    const selected: Partial<Record<FileKind, File>> = {};
+    for (const file of files) {
+      const kind = fileKind(file);
+      if (!kind) {
+        setError("Choose JPG, PNG, WEBP, PDF, or JSON files.");
+        return;
+      }
+      if (selected[kind]) {
+        setError("Choose at most one photo, one PDF estimate, and one vision result.");
+        return;
+      }
+      if (file.size === 0 || file.size > fileLimits[kind]) {
+        setError(kind === "photo" ? "Choose a photo up to 10 MB." :
+          kind === "estimate" ? "Choose a PDF estimate up to 5 MB." : "Choose a vision JSON file up to 32 KB.");
+        return;
+      }
+      selected[kind] = file;
+    }
+    if (selected.photo) setPhoto(selected.photo);
+    if (selected.estimate) setEstimate(selected.estimate);
+    if (selected.vision || (selected.photo && photo)) setVision(selected.vision ?? null);
+  }
 
   async function evaluate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -22,14 +100,18 @@ export default function IntakeForm() {
     setBusy(true);
     const fields = new FormData(event.currentTarget);
     const payload = { fixture_id: fields.get("fixture_id") };
-    const estimate = fields.get("estimate");
 
     try {
       let response: Response;
-      if (estimate instanceof File && estimate.name.length > 0) {
+      if (vision && !photo) throw new Error("Choose the vehicle photo for this vision result.");
+      if (estimate || photo) {
         const upload = new FormData();
-        upload.set("claim_json", JSON.stringify(payload));
-        upload.set("estimate", estimate);
+        const visionJson = vision ? await vision.text() : undefined;
+        const references = visionJson === undefined ? {} : visionReferences(visionJson);
+        upload.set("claim_json", JSON.stringify({ ...payload, ...references }));
+        if (estimate) upload.set("estimate", estimate);
+        if (photo) upload.set("photo", photo);
+        if (visionJson !== undefined) upload.set("vision_json", visionJson);
         response = await fetch("/api/claims/upload", { method: "POST", body: upload });
       } else {
         response = await fetch("/api/claims", {
@@ -38,15 +120,14 @@ export default function IntakeForm() {
           body: JSON.stringify(payload),
         });
       }
-
       if (!response.ok) {
-        throw new Error(inputErrors[response.status] ?? "Evaluation failed. Check that the local API is running.");
+        const body = await response.json().catch(() => null) as { detail?: { code?: string } } | null;
+        const code = body?.detail?.code;
+        throw new Error((code && attachmentErrors[code]) ||
+          inputErrors[response.status] || "Evaluation failed. Check that the local API is running.");
       }
-      const location = response.headers.get("Location");
-      const runId = response.headers.get("X-Run-Id") ?? location?.split("/").pop();
-      if (!runId) {
-        throw new Error("The API did not return a saved run identifier.");
-      }
+      const runId = response.headers.get("X-Run-Id") ?? response.headers.get("Location")?.split("/").pop();
+      if (!runId) throw new Error("The API did not return a saved run identifier.");
       router.push("/claims/" + encodeURIComponent(runId));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not evaluate this claim.");
@@ -54,17 +135,54 @@ export default function IntakeForm() {
     }
   }
 
+  const preview = previewPhoto && previewPhoto.file === photo ? previewPhoto.url : damageSample;
+  const previewVariant = preview === damageSample ? "highlight" : "plain";
+
   return (
-    <form className="intake-form" onSubmit={evaluate} aria-busy={busy}>
-      <label htmlFor="fixture">Synthetic claim</label>
-      <select id="fixture" name="fixture_id" disabled={busy}>
-        {fixtureIds.map((id) => <option key={id} value={id}>{id}</option>)}
-      </select>
-      <label htmlFor="estimate">Replacement estimate <span className="optional">Optional</span></label>
-      <input id="estimate" name="estimate" type="file" accept="application/pdf,.pdf" aria-describedby="estimate-help" disabled={busy} />
-      <p className="field-help" id="estimate-help">Upload a synthetic PDF up to 5 MB, or use the bundled estimate.</p>
+    <form className="dashboard-intake" onSubmit={evaluate} aria-busy={busy}>
+      <div className="upload-preview-grid">
+        <div
+          className="dashboard-dropzone"
+          onDragOver={(event) => event.preventDefault()}
+          onDrop={(event) => { event.preventDefault(); chooseFiles(event.dataTransfer.files); }}
+        >
+          <Icon name="upload" size={60} className="upload-cloud" />
+          <p className="drop-title">Drag &amp; drop your image</p>
+          <p>or</p>
+          <input
+            ref={fileInput}
+            className="visually-hidden"
+            type="file"
+            aria-label="Claim evidence files"
+            accept="image/jpeg,image/png,image/webp,application/pdf,application/json,.jpg,.jpeg,.png,.webp,.pdf,.json"
+            multiple
+            tabIndex={-1}
+            onChange={(event) => { chooseFiles(event.target.files); event.target.value = ""; }}
+          />
+          <button className="button primary choose-file" type="button" disabled={busy} onClick={() => fileInput.current?.click()}>Choose File</button>
+          <p className="accepted-files">JPG, PNG, WEBP · Max 10 MB</p>
+          <p className="accepted-files">Optional PDF estimate and vision JSON</p>
+          <div className="intake-run-row">
+            <select aria-label="Synthetic claim" name="fixture_id" defaultValue={fixtureIds.find((item) => item === fixtureId) ?? fixtureIds[0]} disabled={busy}>
+              {fixtureIds.map((id) => <option key={id} value={id}>{id}</option>)}
+            </select>
+            <button className="button primary" type="submit" disabled={busy}>{busy ? "Evaluating…" : "Run evaluation"}</button>
+          </div>
+        </div>
+        <DamagePreview source={preview} variant={previewVariant} expand={() => photoDialog.current?.showModal()} />
+      </div>
+      {estimate ? <p className="intake-note">PDF estimate selected · {estimate.name} <button type="button" disabled={busy} onClick={() => setEstimate(null)}>Remove estimate</button></p> : null}
+      {photo ? <p className="intake-note">Photo selected · {photo.name} <button type="button" disabled={busy} onClick={() => { setPhoto(null); setVision(null); }}>Remove photo</button></p> : null}
+      {vision ? <p className="intake-note">Vision JSON selected · {vision.name} <button type="button" disabled={busy} onClick={() => setVision(null)}>Remove vision JSON</button></p> : null}
+      {photo && !vision ? <p className="intake-note">Attach the matching vision JSON to include model results.</p> : null}
       {error ? <p role="alert" className="form-error">{error}</p> : null}
-      <button className="button primary" type="submit" disabled={busy}>{busy ? "Evaluating…" : "Run evaluation"}</button>
+      <dialog className="photo-dialog" ref={photoDialog}>
+        <div className="photo-dialog-header">
+          <strong>Vehicle photo</strong>
+          <button type="button" className="dashboard-outline" onClick={() => photoDialog.current?.close()} aria-label="Close vehicle photo"><Icon name="close" size={18} /></button>
+        </div>
+        <DamagePreview source={preview} variant={previewVariant} />
+      </dialog>
     </form>
   );
 }

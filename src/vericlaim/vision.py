@@ -20,7 +20,8 @@ class DamageRegion(BaseModel):
 
     region_index: RegionIndex
     damage_type: Label
-    bbox_xyxy: tuple[UnitValue, UnitValue, UnitValue, UnitValue]
+    # Saved reviews round-trip JSON arrays through SQLite before validation.
+    bbox_xyxy: tuple[UnitValue, UnitValue, UnitValue, UnitValue] = Field(strict=False)
     detector_score: UnitValue
     model_version: ModelRevision
 
@@ -49,6 +50,9 @@ class VisionResult(BaseModel):
     schema_version: Literal[1]
     run_id: VisionId
     attachment_id: VisionId
+    image_sha256: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")] | None = Field(
+        default=None, exclude_if=lambda value: value is None,
+    )
     profile: Literal["fixture", "replay", "live"]
     status: Literal[
         "ok", "low_quality", "no_detection", "timeout", "model_unavailable", "extraction_failed",
@@ -82,7 +86,7 @@ class VisionResult(BaseModel):
         return self
 
 
-def vision_evidence(result: VisionResult) -> Evidence:
+def vision_evidence(result: VisionResult, *, attachment_id: str | None = None) -> Evidence:
     regions = {region.region_index: region for region in result.detections}
     parts: set[tuple[str, str]] = set()
     disagreements: set[int] = set()
@@ -106,7 +110,7 @@ def vision_evidence(result: VisionResult) -> Evidence:
         "disagreed_regions": sorted(disagreements),
     })
     return Evidence(
-        "ev-supplied-vision", "image", result.attachment_id,
+        "ev-supplied-vision", "image", attachment_id or result.attachment_id,
         f"The supplied vision analysis returned {result.status}.", attributes,
         confidence=max((region.detector_score for region in result.detections), default=0.0),
     )

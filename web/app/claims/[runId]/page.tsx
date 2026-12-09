@@ -2,9 +2,17 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { formatPayout, formatTime, routeLabels, words, type ClaimRun } from "../../../lib/contracts";
 import { BackendError, readApi } from "../../../lib/server-api";
+import PhotoEvidence from "./photo-evidence";
 import ReviewForm from "./review-form";
 
 export const metadata = { title: "Claim detail" };
+
+const scopeDescriptions = {
+  compatible: "The photo and estimate support a compatible repair scope.",
+  unrelated: "The estimate covers work outside this incident’s scope.",
+  uncertain: "The relationship between the photo and estimate is uncertain.",
+  insufficient: "The available evidence is insufficient to assess the repair scope.",
+};
 
 async function loadRun(path: string) {
   try {
@@ -23,7 +31,7 @@ export default async function ClaimPage({ params }: { params: Promise<{ runId: s
     readApi<{ draft: string }>(path + "/letter").catch(() => null),
   ]);
 
-  const { decision, evidence_store: store, document, review } = run;
+  const { decision, evidence_store: store, document, photo, review, semantic_assessment: assessment } = run;
   const evidenceIds = new Map<string, string>();
   for (const item of store.evidences) {
     evidenceIds.set(item.evidence_id, item.evidence_id);
@@ -85,6 +93,7 @@ export default async function ClaimPage({ params }: { params: Promise<{ runId: s
             ) : null}
           </div>
           {document?.reason ? <p className="field-help">Estimate: {words(document.reason)}</p> : null}
+          {photo ? <PhotoEvidence claimPath={path} photo={photo} /> : null}
           {store.consistency.issues.length ? (
             <ul className="reasons" aria-label="Evidence issues">{store.consistency.issues.map((issue) => <li key={issue}>{words(issue)}</li>)}</ul>
           ) : null}
@@ -106,6 +115,24 @@ export default async function ClaimPage({ params }: { params: Promise<{ runId: s
         </section>
 
         <div className="sidebar">
+          {assessment ? (
+            <section className="panel" aria-labelledby="assessment-heading">
+              <h2 id="assessment-heading">Semantic assessment</h2>
+              <p>{scopeDescriptions[assessment.scope_relation]}</p>
+              {assessment.material_conflicts.length ? (
+                <ul className="reasons" aria-label="Material conflicts">
+                  {assessment.material_conflicts.map((conflict) => <li key={conflict}>{words(conflict)}</li>)}
+                </ul>
+              ) : null}
+              <div className="citations">
+                <strong>Scope and clauses</strong>
+                {[...assessment.scope_evidence_ids, ...assessment.applicable_clause_ids].map((citation) => {
+                  const id = evidenceIds.get(citation);
+                  return id ? <a key={citation} href={"#" + id}>{citation}</a> : <span key={citation}>{citation}</span>;
+                })}
+              </div>
+            </section>
+          ) : null}
           {review ? (
             <section className="panel" aria-labelledby="review-heading">
               <h2 id="review-heading">Review</h2>

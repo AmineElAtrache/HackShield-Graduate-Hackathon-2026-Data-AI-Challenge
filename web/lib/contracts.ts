@@ -1,3 +1,5 @@
+export const fixtureIds = ["CLM-SYN-001", "CLM-SYN-002", "CLM-SYN-003", "CLM-SYN-004"] as const;
+
 export type Route = "automatic" | "human_review" | "fraud_review";
 export type ReviewStatus = "pending" | "evidence_requested";
 
@@ -35,6 +37,46 @@ export interface ReviewItem {
   revision: number;
 }
 
+export interface VisionDetection {
+  region_index: number;
+  damage_type: string;
+  bbox_xyxy: [number, number, number, number];
+  detector_score: number;
+  model_version: string;
+}
+
+export interface VisionObservation {
+  region_index: number | null;
+  vehicle_part: string;
+  damage_type: string;
+  visible_severity: "minor" | "moderate" | "severe" | "unknown";
+  strategy: "targeted_crop" | "full_image";
+  model_version: string;
+}
+
+export interface VisionResult {
+  schema_version: 1;
+  run_id: string;
+  attachment_id: string;
+  profile: "fixture" | "replay" | "live";
+  image_sha256?: string | null;
+  status: "ok" | "low_quality" | "no_detection" | "timeout" | "model_unavailable" | "extraction_failed";
+  width: number | null;
+  height: number | null;
+  quality_reasons: string[];
+  detections: VisionDetection[];
+  semantic_observations: VisionObservation[];
+  elapsed_ms: number | null;
+}
+
+export interface PhotoAttachment {
+  attachment_id: string;
+  content_type: "image/jpeg" | "image/png" | "image/webp";
+  width: number;
+  height: number;
+  vision: VisionResult | null;
+}
+
 export interface ClaimRun {
   run_id: string;
   created_at: string;
@@ -59,12 +101,19 @@ export interface ClaimRun {
     status: string;
     reason: string | null;
   } | null;
+  photo?: PhotoAttachment | null;
   review: ReviewState | null;
   verification?: {
     status: "verified";
     isolation: "container" | "process";
   } | null;
   model_stages?: Record<string, string> | null;
+  semantic_assessment?: {
+    scope_relation: "compatible" | "unrelated" | "uncertain" | "insufficient";
+    scope_evidence_ids: string[];
+    applicable_clause_ids: string[];
+    material_conflicts: string[];
+  } | null;
 }
 
 export const routeLabels: Record<Route, string> = {

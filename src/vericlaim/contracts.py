@@ -4,7 +4,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, StringConstraints
 
-from .vision import VisionId
+from .semantic_assessment import SemanticAssessment
+from .vision import Dimension, VisionId, VisionResult
 
 
 class FixtureClaimRequest(BaseModel):
@@ -120,8 +121,17 @@ class DocumentIntakeResponse(BaseModel):
     reason: str | None
 
 
+class PhotoIntakeResponse(BaseModel):
+    attachment_id: str
+    content_type: Literal["image/jpeg", "image/png", "image/webp"]
+    width: Dimension
+    height: Dimension
+    vision: VisionResult | None = None
+
+
 class UploadedClaimResponse(FixtureClaimResponse):
-    document: DocumentIntakeResponse
+    document: DocumentIntakeResponse | None = None
+    photo: PhotoIntakeResponse | None = None
 
 
 ReviewStatus = Literal["pending", "evidence_requested"]
@@ -166,9 +176,11 @@ class SavedClaimResponse(FixtureClaimResponse):
     run_id: str
     created_at: str
     document: DocumentIntakeResponse | None = None
+    photo: PhotoIntakeResponse | None = None
     review: ReviewStateResponse | None
     verification: VerificationReceipt | None = None
     model_stages: dict[str, str] | None = None
+    semantic_assessment: SemanticAssessment | None = None
 
 
 class ReviewQueueItem(BaseModel):

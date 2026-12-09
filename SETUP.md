@@ -12,11 +12,55 @@ uv run --locked uvicorn src.vericlaim.api:app --host 127.0.0.1 --port 8000
 Run the review UI in another terminal.
 
 ```powershell
-npm --prefix web ci
-npm --prefix web run dev
+npm.cmd --prefix web ci
+npm.cmd --prefix web run dev
 ```
 
 Open the [review UI](http://127.0.0.1:3000) or [API docs](http://127.0.0.1:8000/docs). Choose `CLM-SYN-001` for the €1,550 fixture decision or `CLM-SYN-003` for the review flow. Native PDF text extraction comes with the Python dependencies. Scanned PDF OCR needs a local Tesseract installation with an appropriate language pack.
+
+## Replay photo and PDF together on a CPU
+
+Generate a matching synthetic photo, native PDF estimate, and VisionResult JSON without starting a model.
+
+```powershell
+uv run --locked python -m src.vericlaim.vision_smoke
+```
+
+1. Open the dashboard and select `CLM-SYN-001`. Use **Choose File** to select `photo.webp`, `estimate.pdf`, and `vision-replay.json` from `data/raw/vision-replay-demo`.
+2. Run the evaluation. Open the saved photo evidence and inspect its two annotated boxes, the estimate citations, and the verified €1,550 payout.
+3. Return to the dashboard and repeat with `photo-low-quality.webp`, `estimate.pdf`, and `vision-low-quality.json`. The saved case should show **Photo quality is insufficient**, human review, and no payout. Open it in the review queue to request another photo.
+
+The replay uses hand-authored boxes on a synthetic dashboard photo and a deliberately blurred copy. The required detector scores are placeholders for testing the data contract. The run labels these results as replay.
+
+With the API already running and model mode set to `off`, run this local smoke check to save case IDs, API latency, verification results, vision status, and the verifier mode in `data/raw/vision-replay-demo/smoke-report.json`.
+
+```powershell
+uv run --locked python -m src.vericlaim.vision_smoke --api http://127.0.0.1:8000 --semantic fallback
+```
+
+The additional semantic-estimate case confirms the safe review fallback when the alternate field labels need a text model. Runtime files and generated examples stay under the ignored `data/raw/` directory.
+
+## Connect the teammate’s vision adapter
+
+After Amine pushes `amine-branch`, run these commands from the checked-out vision branch.
+
+```powershell
+git fetch origin
+git merge origin/amine-branch
+```
+
+Run the CPU replay first. Then run YOLO on one permitted synthetic vehicle photo, map its candidate regions back to the EXIF-oriented original, and pass the full image and targeted crops to Qwen-VL. Export one `VisionResult` v1 JSON alongside the exact image used to create it. Link each targeted observation to its detector `region_index`. Use original image dimensions and normalized `[x_min, y_min, x_max, y_max]` coordinates.
+
+Upload through **Choose File** or send multipart data to `POST /api/claims/upload`.
+
+| Part | Contents |
+| --- | --- |
+| `claim_json` | JSON string with `fixture_id`. Include matching `vision_run_id` and `vision_attachment_id` when supplying a vision result. |
+| `photo` | One JPG, PNG, or WEBP image up to 10 MiB. |
+| `estimate` | One PDF up to 5 MiB. Omitting it uses the selected claim’s bundled estimate, if available. |
+| `vision_json` | VisionResult v1 JSON string with `run_id` and `attachment_id` matching `claim_json`. Include `image_sha256` with the lowercase SHA-256 of the exact uploaded file to verify the sidecar belongs to that photo. Use `live` for an actual execution and `replay` for saved output. |
+
+Use at least one photo or estimate. A newly uploaded photo without a result is recorded as unavailable vision. The API checks the box geometry and photo dimensions. Its `X-Run-Id` response header identifies the saved claim at `GET /api/claims/{run_id}`. The saved response includes `photo.attachment_id` for the run-scoped image and `photo.vision` for the supplied result. The vision provider’s own IDs remain in the sidecar. [Contract examples](contracts/examples) · [VisionResult implementation](src/vericlaim/vision.py)
 
 ## Enable the text model
 
@@ -26,10 +70,19 @@ On the machine that will run the API, install and start Ollama, then pull the mo
 ollama pull qwen3.5:4b
 uv sync --locked --group models
 $env:VERICLAIM_MODEL_MODE = "local"
+$env:VERICLAIM_SEMANTIC_ASSESSMENT = "1"
 uv run --locked --group models uvicorn src.vericlaim.api:app --host 127.0.0.1 --port 8000
 ```
 
 The API connects to Ollama at `127.0.0.1:11434` by default. The text model is opt-in. Live YOLO and Qwen-VL inference depends on the vision teammate's adapter and model weights. [Runtime settings](.env.example)
+
+On the machine running Ollama, warm the model before the timed run. Open a second terminal and verify source-grounded extraction and arbitration with the same synthetic photo and a PDF that uses alternate labels.
+
+```powershell
+uv run --locked python -m src.vericlaim.vision_smoke --api http://127.0.0.1:8000 --semantic verified --output-dir data/raw/vision-model-smoke
+```
+
+This check passes the semantic case when the saved stages report document `validated`, contract `grounded`, and proposal `verified`, with a matching decision receipt. If the provider is unavailable or grounding fails, the case records the stage outcome and uses the verified fallback. Capture the observed stages before reporting a live pass.
 
 ## Offline container verification
 
@@ -41,3 +94,51 @@ $env:VERICLAIM_VERIFIER_MODE = "container"
 ```
 
 The default verifier mode uses a separate local process. The container mode has networking disabled and needs the built image. [Public fixture benchmark](results/REPORT.md)
+
+## Compare the deterministic and assisted APIs
+
+Start two APIs from the same checkout and with the same verifier mode. Use separate data stores and reserve ports 8000 and 8001 for these commands. In the first terminal, start the deterministic API.
+
+```powershell
+$env:VERICLAIM_MODEL_MODE = "off"
+$env:VERICLAIM_RUNTIME_DIR = "$PWD/data/raw/evaluation-baseline"
+uv run --locked uvicorn src.vericlaim.api:app --host 127.0.0.1 --port 8000
+```
+
+In the second terminal, start the assisted API with the warmed text model.
+
+```powershell
+$env:VERICLAIM_MODEL_MODE = "local"
+$env:VERICLAIM_SEMANTIC_ASSESSMENT = "1"
+$env:VERICLAIM_RUNTIME_DIR = "$PWD/data/raw/evaluation-assisted"
+uv run --locked --group models uvicorn src.vericlaim.api:app --host 127.0.0.1 --port 8001
+```
+
+Run the comparison from a third terminal.
+
+```powershell
+uv run --locked python -m src.vericlaim.compare_profiles --assisted http://127.0.0.1:8001
+```
+
+This compares decisions on the four public cases using fixture evidence. Run the photo and PDF smoke separately for the multimodal path. For an independently labeled synthetic pack, set `VERICLAIM_DATA_ROOT` to the same pack directory in both API terminals. Supply its labels to the comparison process only with `--labels <manifest.json>`. Use a JSON array with one row per claim ID, as in this example.
+
+```json
+[
+  {
+    "claim_id": "CLM-SYN-001",
+    "decision": "covered",
+    "route": "automatic",
+    "fraud_risk": "low",
+    "eligible_amount_cents": 155000,
+    "required_citations": ["C-01", "C-05"]
+  }
+]
+```
+
+Use `null` for the expected amount when the decision has no payout. The runner sends each fixture ID to both APIs and keeps the expected labels local. The report includes both profiles, saved decision receipts, stage counts, errors, and latency through the saved-run readback. Use the stage counts to distinguish verified model outputs from fallbacks. The citation metrics measure ID resolution and whether expected clauses appear. Review the semantic support of citations separately. The default report is `data/raw/profile-comparison.json`.
+
+## Record live results after the merge
+
+- Record the Git revision, verifier mode, hardware, model versions or checkpoint digests, prompt versions, and whether each measured run is fixture, replay, or live.
+- Run the protected split with the labels held out of inference. Compare the deterministic and AI-assisted paths on the same inputs. For the vision comparison, run YOLO alone, full-image Qwen-VL, and Qwen-VL with YOLO crops on the same photo IDs.
+- Report case counts, failures and fallbacks, joint decision and routing accuracy, unsafe automatic decisions, supported citations, and p95 latency. For vision, report applicable box metrics, vehicle part and damage correctness, and peak GPU memory. Keep the public benchmark separate from the protected results. [Results checklist](RESULTS_EXPECTATIONS.md) · [Public fixture benchmark](results/REPORT.md)

@@ -134,3 +134,42 @@ async def test_rejected_model_proposal_uses_verified_baseline(client, monkeypatc
     assert "ev-does-not-exist" not in saved["decision"]["citations"]
     assert saved["model_stages"]["proposal"] != "verified"
     assert saved["verification"]["decision_sha256"] == canonical_digest(saved["decision"])
+
+
+@pytest.mark.parametrize("fault", [None, "foreign_evidence", "wrong_clause", "unrelated_scope", "model_timeout"])
+async def test_scope_and_contract_assessment_is_grounded(client, monkeypatch, proposal_calls, fault):
+    monkeypatch.setenv("VERICLAIM_SEMANTIC_ASSESSMENT", "1")
+    proposal = model_proposal.model_gateway.complete_structured
+
+    def complete(stage, payload, response_model, *, instructions):
+        if stage == "proposal":
+            return proposal(stage, payload, response_model, instructions=instructions)
+        assert stage == "contract"
+        assert set(payload.approved_clauses) == {"C-01", "C-02", "C-03", "C-04", "C-05"}
+        serialized = payload.model_dump_json()
+        assert all(key not in serialized for key in ('"source_ref":', '"description":', '"source_span":', ".svg"))
+        scope_ids = ["ev-repair-scope", payload.facts["images"][0]["evidence_id"]]
+        if fault == "foreign_evidence":
+            scope_ids.append("ev-does-not-exist")
+        elif fault == "model_timeout":
+            raise ModelGatewayError(fault)
+        return response_model.model_validate({
+            "scope_relation": "unrelated" if fault == "unrelated_scope" else "compatible",
+            "scope_evidence_ids": scope_ids,
+            "applicable_clause_ids": ["C-02"] if fault == "wrong_clause" else ["C-01", "C-05"],
+            "material_conflicts": [],
+        })
+
+    monkeypatch.setattr(model_proposal.model_gateway, "complete_structured", complete)
+    response = await client.post("/api/claims", json={"fixture_id": "CLM-SYN-001"})
+    assert response.status_code == 200, response.text
+    saved = (await client.get(response.headers["Location"])).raise_for_status().json()
+    assert saved["decision"]["eligible_amount_cents"] == 155000
+    assert saved["verification"]["decision_sha256"] == canonical_digest(saved["decision"])
+    assert saved["model_stages"]["proposal"] == "verified"
+    if fault is None:
+        assert saved["model_stages"]["contract"] == "grounded"
+        assert saved["semantic_assessment"]["scope_relation"] == "compatible"
+    else:
+        assert saved["model_stages"]["contract"] == ("model_timeout" if fault == "model_timeout" else "grounding_rejected")
+        assert saved["semantic_assessment"] is None

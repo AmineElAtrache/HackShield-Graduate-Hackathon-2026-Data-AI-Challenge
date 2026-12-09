@@ -1,30 +1,47 @@
 import Link from "next/link";
+import { DashboardInsights, DashboardStats } from "./dashboard-insights";
+import { Icon } from "./icons";
 import IntakeForm from "./intake-form";
+import ResultsPanel from "./results-panel";
 
-export default function IntakePage() {
+export default async function DashboardPage({
+  searchParams,
+}: { searchParams: Promise<{ fixture?: string | string[]; tab?: string | string[] }> }) {
+  const params = await searchParams;
+  const fixture = typeof params.fixture === "string" ? params.fixture : undefined;
+  const tab = typeof params.tab === "string" ? params.tab : undefined;
   return (
-    <>
-      <div className="page-heading">
-        <div>
-          <h1>Evaluate a claim</h1>
-          <p>Start from a synthetic claim and inspect the evidence behind its decision.</p>
+    <div className="vericlaim-dashboard">
+      <section className="dashboard-welcome" aria-label="Dashboard overview">
+        <div className="dashboard-greeting">
+          <h1>Welcome back, Amine!</h1>
+          <p>Turn vehicle damage into verified, trusted claims.</p>
         </div>
-        <Link className="button secondary" href="/reviews">Open review queue <span aria-hidden="true">↗</span></Link>
+        <DashboardStats />
+      </section>
+      <div className="dashboard-columns">
+        <div className="dashboard-workspace">
+          <section id="new-claim" className="dashboard-card analyze-card" aria-labelledby="new-run">
+            <div className="dashboard-card-heading">
+              <span className="analyze-icon"><Icon name="camera" size={25} /></span>
+              <div>
+                <h2 id="new-run">Analyze New Claim</h2>
+                <p>Upload evidence and run a verified claim evaluation.</p>
+              </div>
+              <Link href="#sample-results" className="dashboard-outline examples-link">
+                <Icon name="image" size={17} /> View Examples
+              </Link>
+            </div>
+            <IntakeForm key={fixture} fixtureId={fixture} />
+          </section>
+          <ResultsPanel tab={tab} fixture={fixture} />
+        </div>
+        <DashboardInsights />
       </div>
-      <div className="intake-grid">
-        <section className="panel" aria-labelledby="new-run">
-          <h2 id="new-run">New evaluation</h2>
-          <IntakeForm />
-        </section>
-        <aside className="panel companion" aria-labelledby="run-contents">
-          <h2 id="run-contents">What the evaluation saves</h2>
-          <ul className="steps">
-            <li><strong>Decision and route</strong><span>Coverage, eligible payout and whether the case needs review.</span></li>
-            <li><strong>Source evidence</strong><span>Cited findings, contract clauses and extracted estimate text.</span></li>
-            <li><strong>Review history</strong><span>Requests for additional evidence stay with the saved run.</span></li>
-          </ul>
-        </aside>
-      </div>
-    </>
+      <footer className="dashboard-footer" id="settings">
+        <span>VeriClaim workspace</span>
+        <a href="http://127.0.0.1:8000/docs">Local API settings</a>
+      </footer>
+    </div>
   );
 }

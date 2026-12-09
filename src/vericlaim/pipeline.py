@@ -153,9 +153,9 @@ def evaluate_claim(data_root: Path, claim_id: str) -> dict:
     return prepare_claim(data_root, claim_id).result
 
 
-def prepare_claim(data_root: Path, claim_id: str) -> PreparedEvaluation:
+def prepare_claim(data_root: Path, claim_id: str, *, vision: Evidence | None = None) -> PreparedEvaluation:
     claim = get_fixture_claim(data_root, claim_id)
-    return _evaluate(data_root, claim, _read_fixture_estimate(claim), profile="fixture")
+    return _evaluate(data_root, claim, _read_fixture_estimate(claim), profile="fixture", vision=vision)
 
 
 def prepare_uploaded_claim(
