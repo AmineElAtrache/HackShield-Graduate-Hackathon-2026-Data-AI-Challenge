@@ -4,6 +4,8 @@
 
 ## Detector comparison
 
+The complete VehiDE archive contains 13,945 JPEGs and two annotation files. All 13,947 members passed CRC validation. SHA-256 checks matched all 200 benchmark photos to the complete archive, and both annotation files matched the compact sample byte for byte. [Archive verification](vehide-archive.json)
+
 Each candidate processed the same 100 development photos with zero execution errors. AP below is COCO AP averaged over IoU 0.50–0.95. Mapped AP uses each candidate's supported categories, so the category sets differ. The common column uses only dent and paint scratch. Negative controls count two additional manually screened undamaged views. [Per-class results and timing CSV](dml/development.csv) · [Comparison chart](dml/development.png) · [Engineering rankings](dml/selection.json)
 
 | Candidate | Mapped box AP | Common box AP | Mask AP | p95 ms | Controls triggered |

@@ -120,5 +120,24 @@
     "quantization": "Q4_K_M",
     "runtime": "Ollama Vulkan",
     "digest": "a1b29c246319cdcb1f3842f36d29f198f737c0cf516ba1bcba34b1b974e87980"
-  }
+  },
+  "demo_configuration": {
+    "device": "dml",
+    "detector_options": {
+      "imgsz": 640,
+      "conf": 0.25,
+      "iou": 0.7,
+      "max_det": 100
+    },
+    "sources": {
+      "eval/vision/infer.py": "bafebe83e0355446e2af6f98b956867eb0c63dbd01905b5010d084a822d58f75",
+      "eval/vision/detector.py": "a370bfabd375ea2823da0655ae9173d5cdb4bb592902321380d3d404bd1acb73",
+      "eval/vision/run.py": "038218043c97f6328cd605b4bf14bc44b36c6cedb63dd0bdd92837b25ec82c00",
+      "src/vericlaim/specialists/vision/observations.py": "b30f283d96fbd5d134045f7941a27df1258c508c78cebd535b6540aa2298c05c",
+      "eval/vision/dml.py": "0df9d5fdaf4e1b57c0c2d2d9649807f0717ee6f715898da59f6adac8dda8f886"
+    },
+    "semantic_model": "qwen3-vl:4b",
+    "semantic_revision": "a1b29c246319cdcb1f3842f36d29f198f737c0cf516ba1bcba34b1b974e87980"
+  },
+  "demo_photo_sha256": "04cbf035c5dcd7e1f9cead14e45945bb6b93a4372a4b2013a2518dcd6094ad56"
 }

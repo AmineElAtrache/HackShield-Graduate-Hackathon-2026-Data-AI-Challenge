@@ -80,12 +80,30 @@ python eval/vision/claim_baseline.py
 python -m unittest discover -s tests
 ```
 
-For the frozen live demonstration use the first development photograph, keep the resulting JSON beside the private photo collection, and pass its `evidences` array to the image specialist handoff. The reviewer mounts `VisionResultOverlay` with that result and an authorized URL for the **EXIF-oriented** original. `bbox_xyxy` is normalized to this image. Every detector region has a source reference and each grounded semantic response cites the region it describes.
+For Amine's text stages, pull the model into the same local Ollama store and warm it after the vision trials. The probe unloads that model once, times the cold and warm requests and records device-wide memory and Ollama's resident VRAM under `results/`. Keep the model resident for the scheduled demonstration window.
+
+```powershell
+$env:OLLAMA_HOST = '127.0.0.1:11435'
+& 'data/raw/vision/ollama-portable/ollama.exe' pull qwen3.5:4b
+python eval/vision/prewarm.py qwen3.5:4b --keep-alive 1h
+```
+
+If the Windows pull stalls, `python eval/vision/resume_text.py` reuses its local partial ranges and verifies the registry digests before registering the model.
+
+For the frozen live demonstration use the development photograph identified by its hash in the manifest. Keep the resulting JSON beside the private photo collection and pass its `evidences` array to the image specialist handoff. The reviewer mounts `VisionResultOverlay` with that result and an authorized URL for the **EXIF-oriented** original. `bbox_xyxy` is normalized to this image. Every detector region has a source reference and each grounded semantic response cites the region it describes.
 
 ```powershell
 $split = Get-Content data/raw/vision/prepared/development.json -Raw | ConvertFrom-Json
-$photo = Join-Path data/raw/vision/prepared $split.images[0].file_name
+$manifest = Get-Content eval/vision/manifest.json -Raw | ConvertFrom-Json
+$image = $split.images | Where-Object sha256 -eq $manifest.demo_photo_sha256
+$photo = Join-Path data/raw/vision/prepared $image.file_name
 & $visionPython eval/vision/infer.py $photo --device dml --checkpoint data/raw/vision/ml2.pt --qwen --output data/raw/vision/demo/live-hybrid.json
 ```
 
-For the backup call `src.vericlaim.specialists.vision.replay.replay(recorded_result, photo_path, expected_detector_sha256)` using the pinned ML2 digest from the manifest. It verifies both identifiers and labels the returned response as replay. The recorded examples reside in `data/raw/vision/demo/`. Share the [synthetic scenarios](replay/scenarios.json) across machines for contract checks. The `runtime-*.json` files measure model load with a minimal structured prompt. The image benchmark files measure realistic photo requests.
+For the offline backup run the following command using the same photo. It checks the photo hash, detector checkpoint, inference settings, adapter source hashes and semantic model revision against the release manifest. The returned profile is `replay`.
+
+```powershell
+python -m src.vericlaim.specialists.vision.replay $photo data/raw/vision/demo/live-hybrid.json --output data/raw/vision/demo/replay-hybrid.json
+```
+
+The recorded examples reside in `data/raw/vision/demo/`. Share the [synthetic scenarios](replay/scenarios.json) across machines for contract checks. The `runtime-*.json` files measure model load with a minimal structured prompt. The image benchmark files measure realistic photo requests.

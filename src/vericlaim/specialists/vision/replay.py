@@ -1,9 +1,11 @@
-"""Replay a recorded result only for the exact photo and detector revision."""
+"""Validate recorded image evidence and replay the frozen demo offline."""
+import argparse
 import copy
 import hashlib
-import math
+import json
 import re
 import uuid
+from pathlib import Path
 
 
 def validate_result(result):
@@ -33,11 +35,28 @@ def validate_result(result):
     return result
 
 
-def replay(result, photo, expected_revision):
+def replay(result, photo, expected_revision, expected_configuration=None):
     with photo.open("rb") as stream:
         sha=hashlib.file_digest(stream,"sha256").hexdigest()
     if result.get("content_sha256")!=sha or result.get("detector_sha256")!=expected_revision:
         raise ValueError("replay photo or detector revision mismatch")
+    if result.get("configuration") != expected_configuration:
+        raise ValueError("replay adapter configuration mismatch")
     output=copy.deepcopy(validate_result(result))
     output.update(profile="replay",recorded_run_id=output["run_id"],run_id=uuid.uuid4().hex)
     return output
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("photo", type=Path)
+    parser.add_argument("recording", type=Path)
+    parser.add_argument("--manifest", type=Path, default=Path("eval/vision/manifest.json"))
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    manifest = json.loads(args.manifest.read_text())
+    revision = next(m["sha256"] for m in manifest["models"] if m["name"] == manifest["selected"])
+    result = replay(json.loads(args.recording.read_text()), args.photo, revision, manifest["demo_configuration"])
+    args.output.parent.mkdir(exist_ok=True, parents=True)
+    args.output.write_text(json.dumps(result, indent=2))
+    print(result["profile"], result["status"], len(result["detections"]), "regions")

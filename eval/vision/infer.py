@@ -7,10 +7,19 @@ import time
 import uuid
 from pathlib import Path
 
-from prepare import BASE
-
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT))
+DETECTION_OPTIONS = {"imgsz": 640, "conf": .25, "iou": .7, "max_det": 100}
+
+
+def adapter_configuration(device, use_qwen, semantic_revision=None):
+    files = ["eval/vision/infer.py", "eval/vision/detector.py", "eval/vision/run.py",
+             "src/vericlaim/specialists/vision/observations.py"]
+    if device == "dml":
+        files.append("eval/vision/dml.py")
+    sources = {f: hashlib.sha256((ROOT / f).read_text(encoding="utf-8").encode()).hexdigest() for f in files}
+    return {"device": device, "detector_options": dict(DETECTION_OPTIONS), "sources": sources,
+            "semantic_model": "qwen3-vl:4b" if use_qwen else None, "semantic_revision": semantic_revision}
 
 
 def infer(path, checkpoint, device, use_qwen=False, port=11435):
@@ -50,7 +59,7 @@ def infer(path, checkpoint, device, use_qwen=False, port=11435):
             return result
         result.update(detector_sha256=version,device=model.device_name if device=="dml" else device)
         tick=time.perf_counter()
-        prediction=model.predict(image,device=device,imgsz=640,conf=.25,iou=.7,max_det=100,
+        prediction=model.predict(image,device=device,**DETECTION_OPTIONS,
                                  verbose=False,save=False)[0]
         result["timings_ms"]["detection"]=1000*(time.perf_counter()-tick)
         if device=="dml":result["provider_events"]=model.profile()
@@ -89,6 +98,7 @@ def infer(path, checkpoint, device, use_qwen=False, port=11435):
         result["status"]="extraction_failed"
         result["issues"].append(type(exc).__name__)
     finally:
+        result["configuration"] = adapter_configuration(device, use_qwen, result.get("semantic_revision"))
         result["timings_ms"]["total"]=1000*(time.perf_counter()-start)
     return result
 

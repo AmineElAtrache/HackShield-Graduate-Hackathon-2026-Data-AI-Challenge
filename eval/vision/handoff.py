@@ -9,6 +9,7 @@ from importlib.metadata import version
 from pathlib import Path
 
 from prepare import BASE
+from infer import adapter_configuration
 
 
 def read(path):
@@ -68,6 +69,8 @@ def main():
                 "controls": read(BASE / "control-manifest.json"),
                 "qwen": {"tag": "qwen3-vl:4b", "quantization": "Q4_K_M", "runtime": "Ollama Vulkan",
                          "digest": read(output / "qwen-full.json")["model_digest"]}}
+    manifest["demo_configuration"] = adapter_configuration("dml", True, manifest["qwen"]["digest"])
+    manifest["demo_photo_sha256"] = "04cbf035c5dcd7e1f9cead14e45945bb6b93a4372a4b2013a2518dcd6094ad56"
     (directory / "manifest.json").write_text(json.dumps(manifest, indent=2))
     (output / "dml/detector-semantics.json").write_text(json.dumps(measurements, indent=2))
     protected = BASE / "runs/protected-dml/ml2"

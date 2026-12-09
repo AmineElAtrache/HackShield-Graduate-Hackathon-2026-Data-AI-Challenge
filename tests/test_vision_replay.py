@@ -18,6 +18,10 @@ class VisionReplayTests(unittest.TestCase):
             self.assertEqual(source["profile"],"live")
             self.assertEqual(restored["recorded_run_id"],source["run_id"])
             with self.assertRaises(ValueError):replay(source,path,"other")
+            source["configuration"]={"device":"dml","semantic_revision":"first"}
+            self.assertEqual(replay(source,path,"revision",dict(source["configuration"]))["profile"],"replay")
+            with self.assertRaises(ValueError):replay(source,path,"revision")
+            with self.assertRaises(ValueError):replay(source,path,"revision",{"device":"dml","semantic_revision":"second"})
             path.write_bytes(b"changed")
             with self.assertRaises(ValueError):replay(source,path,"revision")
 
