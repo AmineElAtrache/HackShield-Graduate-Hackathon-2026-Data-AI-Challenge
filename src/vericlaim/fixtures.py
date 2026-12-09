@@ -1,0 +1,189 @@
+"""Read the organizer's synthetic claim pack and text estimates."""
+
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
+
+@dataclass(frozen=True)
+class Claim:
+    claim_id: str
+    policy_id: str
+    incident_date: date
+    incident_type: str
+    description: str
+    declared_amount_cents: int
+    attachments: tuple[Path, ...]
+
+
+@dataclass(frozen=True)
+class Policy:
+    policy_id: str
+    effective_from: date
+    effective_to: date
+    coverage: tuple[str, ...]
+    deductible_cents: int
+
+
+@dataclass(frozen=True)
+class Estimate:
+    date: date
+    total_cents: int
+    scope: str
+    source_name: str
+    date_line: int
+    total_line: int
+    scope_line: int
+
+
+CLAUSE_HEADING = re.compile(r"(?m)^## Clause (C-[0-9]+) - [^\n]+$")
+EURO_TOTAL = re.compile(
+    r"(?P<amount>(?:[0-9]{1,3}(?:[ \u00a0\u202f][0-9]{3})+|[0-9]+)"
+    r"(?:[.,][0-9]{1,2})?)\s*EUR",
+    re.IGNORECASE,
+)
+
+
+def _rows(path: Path) -> list[dict[str, Any]]:
+    rows = json.loads(path.read_text(encoding="utf-8-sig"), parse_float=Decimal)
+    if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
+        raise ValueError(f"{path.name} must contain an array of objects")
+    return rows
+
+
+def _text(value: object, field: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{field} must contain text")
+    return value.strip()
+
+
+def _date(value: object, field: str) -> date:
+    value = _text(value, field)
+    if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        raise ValueError(f"{field} must be an ISO date (YYYY-MM-DD)")
+    try:
+        return date.fromisoformat(value)
+    except ValueError as exc:
+        raise ValueError(f"{field} must be a valid calendar date") from exc
+
+
+def _cents(value: object, field: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, (int, Decimal)):
+        raise ValueError(f"{field} must be a nonnegative EUR amount")
+    amount = Decimal(value)
+    if not amount.is_finite() or amount < 0:
+        raise ValueError(f"{field} must be a nonnegative EUR amount in whole cents")
+    numerator, denominator = amount.as_integer_ratio()
+    cents, remainder = divmod(numerator * 100, denominator)
+    if remainder:
+        raise ValueError(f"{field} must be a nonnegative EUR amount in whole cents")
+    return cents
+
+
+def _attachment(value: object, source_dir: Path, data_root: Path) -> Path:
+    relative_path = Path(_text(value, "attachment path"))
+    path = (source_dir / relative_path).resolve()
+    if relative_path.anchor or not path.is_relative_to(data_root):
+        raise ValueError("fixture attachment must resolve inside the data directory")
+    return path
+
+
+def load_claims(data_root: Path) -> list[Claim]:
+    data_root = data_root.resolve()
+    source_dir = data_root / "synthetic-dataset"
+    claims: list[Claim] = []
+    seen_ids: set[str] = set()
+    for row in _rows(source_dir / "claims.json"):
+        claim_id = _text(row.get("claim_id"), "claim_id")
+        if claim_id in seen_ids:
+            raise ValueError(f"duplicate claim ID: {claim_id}")
+        incident = row.get("incident")
+        attachments = row.get("attachments")
+        if not isinstance(incident, dict) or not isinstance(attachments, list):
+            raise ValueError(f"{claim_id} requires an incident and an attachments array")
+        claims.append(
+            Claim(
+                claim_id=claim_id,
+                policy_id=_text(row.get("policy_id"), "policy_id"),
+                incident_date=_date(incident.get("date"), "incident.date"),
+                incident_type=_text(incident.get("type"), "incident.type"),
+                description=_text(incident.get("description"), "incident.description"),
+                declared_amount_cents=_cents(row.get("estimated_amount_eur"), "estimated_amount_eur"),
+                attachments=tuple(_attachment(path, source_dir, data_root) for path in attachments),
+            )
+        )
+        seen_ids.add(claim_id)
+    return claims
+
+
+def load_policies(data_root: Path) -> dict[str, Policy]:
+    policies: dict[str, Policy] = {}
+    for row in _rows(data_root / "synthetic-dataset" / "policies.json"):
+        policy_id = _text(row.get("policy_id"), "policy_id")
+        if policy_id in policies:
+            raise ValueError(f"duplicate policy ID: {policy_id}")
+        effective_from = _date(row.get("effective_from"), "effective_from")
+        effective_to = _date(row.get("effective_to"), "effective_to")
+        coverage = row.get("coverage")
+        if effective_from > effective_to or not isinstance(coverage, list):
+            raise ValueError(f"{policy_id} requires a valid coverage period and a coverage array")
+        policies[policy_id] = Policy(
+            policy_id=policy_id,
+            effective_from=effective_from,
+            effective_to=effective_to,
+            coverage=tuple(_text(item, "coverage item") for item in coverage),
+            deductible_cents=_cents(row.get("deductible_eur"), "deductible_eur"),
+        )
+    return policies
+
+
+def load_clauses(data_root: Path) -> dict[str, str]:
+    path = data_root / "synthetic-dataset" / "contracts" / "auto-policy-synthetic.md"
+    sections = CLAUSE_HEADING.split(path.read_text(encoding="utf-8-sig"))
+    clauses: dict[str, str] = {}
+    for clause_id, body in zip(sections[1::2], sections[2::2]):
+        if clause_id in clauses:
+            raise ValueError(f"duplicate clause ID: {clause_id}")
+        clauses[clause_id] = _text(body, clause_id)
+    if not clauses:
+        raise ValueError("synthetic contract has no recognized clauses")
+    return clauses
+
+
+def read_estimate(path: Path) -> Estimate:
+    fields: dict[str, tuple[str, int]] = {}
+    labels = ("date du devis", "montant total ttc", "zone")
+    for line_number, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
+        label, separator, value = line.partition(":")
+        label = " ".join(label.lower().split())
+        if not separator or label not in labels:
+            continue
+        if label in fields:
+            raise ValueError(f"duplicate estimate field: {label}")
+        fields[label] = (_text(value, label), line_number)
+
+    missing = [label for label in labels if label not in fields]
+    if missing:
+        raise ValueError(f"missing estimate fields: {', '.join(missing)}")
+    date_text, date_line = fields["date du devis"]
+    total_text, total_line = fields["montant total ttc"]
+    scope, scope_line = fields["zone"]
+    total = EURO_TOTAL.fullmatch(total_text)
+    if total is None:
+        raise ValueError("montant total ttc must be an explicit EUR amount")
+    amount = re.sub(r"\s", "", total["amount"]).replace(",", ".")
+    return Estimate(
+        date=_date(date_text, "date du devis"),
+        total_cents=_cents(Decimal(amount), "montant total ttc"),
+        scope=scope,
+        source_name=path.name,
+        date_line=date_line,
+        total_line=total_line,
+        scope_line=scope_line,
+    )
