@@ -1,0 +1,38 @@
+{
+  "clean": {
+    "status": "model_unavailable",
+    "quality_reasons": [],
+    "issues": [
+      "checkpoint_missing"
+    ]
+  },
+  "small": {
+    "status": "low_quality",
+    "quality_reasons": [
+      "small_image"
+    ],
+    "issues": []
+  },
+  "blur": {
+    "status": "low_quality",
+    "quality_reasons": [
+      "blur_candidate"
+    ],
+    "issues": []
+  },
+  "clipped": {
+    "status": "low_quality",
+    "quality_reasons": [
+      "clipped_image",
+      "blur_candidate"
+    ],
+    "issues": []
+  },
+  "corrupt": {
+    "status": "extraction_failed",
+    "quality_reasons": [],
+    "issues": [
+      "UnidentifiedImageError"
+    ]
+  }
+}

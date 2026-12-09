@@ -1,0 +1,188 @@
+[
+  {
+    "schema_version": 1,
+    "run_id": "fixture-success",
+    "attachment_id": "synthetic-left-side",
+    "content_sha256": "03aa8c99f0cdc1b504bebef5ece87b74e827a89b36994b53ad68b03324c00b06",
+    "detector_sha256": "fixture-v1",
+    "width": 1200,
+    "height": 700,
+    "profile": "fixture",
+    "status": "ok",
+    "timings_ms": {},
+    "quality_reasons": [],
+    "detections": [
+      {
+        "region_id": "region-0",
+        "bbox_xyxy": [
+          0.2,
+          0.3,
+          0.5,
+          0.75
+        ],
+        "label": "dent",
+        "native_label": "dent",
+        "confidence": 0.75,
+        "model_revision": "fixture-v1"
+      }
+    ],
+    "semantic_observations": [],
+    "issues": [],
+    "evidences": [
+      {
+        "evidence_id": "ev-fixture-dent",
+        "source_type": "image",
+        "source_ref": "synthetic-left-side#region-0",
+        "claim": "Synthetic detector reports a dent.",
+        "confidence": 0.75,
+        "attributes": {
+          "region_id": "region-0",
+          "bbox_xyxy": [
+            0.2,
+            0.3,
+            0.5,
+            0.75
+          ],
+          "label": "dent",
+          "native_label": "dent",
+          "confidence": 0.75,
+          "model_revision": "fixture-v1",
+          "verification": "unverified"
+        }
+      }
+    ]
+  },
+  {
+    "schema_version": 1,
+    "run_id": "fixture-low-quality",
+    "attachment_id": "synthetic-left-side",
+    "content_sha256": "03aa8c99f0cdc1b504bebef5ece87b74e827a89b36994b53ad68b03324c00b06",
+    "detector_sha256": "fixture-v1",
+    "width": 1200,
+    "height": 700,
+    "profile": "fixture",
+    "status": "low_quality",
+    "timings_ms": {},
+    "quality_reasons": [
+      "blur_candidate"
+    ],
+    "detections": [],
+    "semantic_observations": [],
+    "issues": [],
+    "evidences": []
+  },
+  {
+    "schema_version": 1,
+    "run_id": "fixture-empty",
+    "attachment_id": "synthetic-left-side",
+    "content_sha256": "03aa8c99f0cdc1b504bebef5ece87b74e827a89b36994b53ad68b03324c00b06",
+    "detector_sha256": "fixture-v1",
+    "width": 1200,
+    "height": 700,
+    "profile": "fixture",
+    "status": "no_detection",
+    "timings_ms": {},
+    "quality_reasons": [],
+    "detections": [],
+    "semantic_observations": [],
+    "issues": [],
+    "evidences": []
+  },
+  {
+    "schema_version": 1,
+    "run_id": "fixture-disagreement",
+    "attachment_id": "synthetic-left-side",
+    "content_sha256": "03aa8c99f0cdc1b504bebef5ece87b74e827a89b36994b53ad68b03324c00b06",
+    "detector_sha256": "fixture-v1",
+    "width": 1200,
+    "height": 700,
+    "profile": "fixture",
+    "status": "ok",
+    "timings_ms": {},
+    "quality_reasons": [],
+    "detections": [
+      {
+        "region_id": "region-0",
+        "bbox_xyxy": [
+          0.2,
+          0.3,
+          0.5,
+          0.75
+        ],
+        "label": "dent",
+        "native_label": "dent",
+        "confidence": 0.75,
+        "model_revision": "fixture-v1"
+      }
+    ],
+    "semantic_observations": [
+      {
+        "region_id": "region-0",
+        "damage": "paint_scratch",
+        "visible_severity": "unknown",
+        "uncertain": true,
+        "part": "door"
+      }
+    ],
+    "issues": [
+      "detector_vlm_disagreement:region-0"
+    ],
+    "evidences": [
+      {
+        "evidence_id": "ev-fixture-dent",
+        "source_type": "image",
+        "source_ref": "synthetic-left-side#region-0",
+        "claim": "Synthetic detector reports a dent.",
+        "confidence": 0.75,
+        "attributes": {
+          "region_id": "region-0",
+          "bbox_xyxy": [
+            0.2,
+            0.3,
+            0.5,
+            0.75
+          ],
+          "label": "dent",
+          "native_label": "dent",
+          "confidence": 0.75,
+          "model_revision": "fixture-v1",
+          "verification": "unverified"
+        }
+      },
+      {
+        "evidence_id": "ev-fixture-scratch",
+        "source_type": "image",
+        "source_ref": "synthetic-left-side#region-0",
+        "claim": "Synthetic interpreter reports a possible scratch.",
+        "confidence": 0.0,
+        "attributes": {
+          "region_id": "region-0",
+          "damage": "paint_scratch",
+          "visible_severity": "unknown",
+          "uncertain": true,
+          "part": "door",
+          "verification": "unverified"
+        }
+      }
+    ]
+  },
+  {
+    "schema_version": 1,
+    "run_id": "fixture-unavailable",
+    "attachment_id": "synthetic-left-side",
+    "content_sha256": "03aa8c99f0cdc1b504bebef5ece87b74e827a89b36994b53ad68b03324c00b06",
+    "detector_sha256": "fixture-v1",
+    "width": 1200,
+    "height": 700,
+    "profile": "fixture",
+    "status": "model_unavailable",
+    "timings_ms": {},
+    "quality_reasons": [],
+    "detections": [],
+    "semantic_observations": [],
+    "issues": [
+      "checkpoint_missing"
+    ],
+    "evidences": []
+  }
+]

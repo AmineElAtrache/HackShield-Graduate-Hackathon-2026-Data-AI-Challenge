@@ -1,0 +1,13 @@
+actual,predicted,count
+background,broken_glass,1
+background,broken_lamp,6
+background,dent,24
+background,paint_scratch,42
+broken_glass,background,7
+broken_glass,broken_glass,13
+broken_lamp,background,8
+broken_lamp,broken_lamp,4
+dent,background,49
+dent,dent,3
+paint_scratch,background,85
+paint_scratch,paint_scratch,20

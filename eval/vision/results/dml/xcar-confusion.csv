@@ -1,0 +1,13 @@
+actual,predicted,count
+background,broken_glass,4
+background,dent,21
+background,missing_part,5
+background,puncture,6
+broken_glass,background,5
+broken_glass,broken_glass,15
+dent,background,36
+dent,dent,16
+missing_part,background,3
+missing_part,missing_part,13
+puncture,background,11
+puncture,puncture,5

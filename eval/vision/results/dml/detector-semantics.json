@@ -1,0 +1,104 @@
+[
+  {
+    "model": "autops11",
+    "p50_ms": 138.2247000001371,
+    "quality_flagged": 0,
+    "image_labels_12": {
+      "tp": 10,
+      "fp": 4,
+      "fn": 11,
+      "micro_f1": 0.5714285714285714
+    },
+    "image_labels_100": {
+      "tp": 70,
+      "fp": 49,
+      "fn": 93,
+      "micro_f1": 0.49645390070921985
+    }
+  },
+  {
+    "model": "autops26",
+    "p50_ms": 94.94909993372858,
+    "quality_flagged": 0,
+    "image_labels_12": {
+      "tp": 8,
+      "fp": 5,
+      "fn": 13,
+      "micro_f1": 0.47058823529411764
+    },
+    "image_labels_100": {
+      "tp": 65,
+      "fp": 32,
+      "fn": 98,
+      "micro_f1": 0.5
+    }
+  },
+  {
+    "model": "autops8",
+    "p50_ms": 133.85580014437437,
+    "quality_flagged": 0,
+    "image_labels_12": {
+      "tp": 11,
+      "fp": 8,
+      "fn": 10,
+      "micro_f1": 0.55
+    },
+    "image_labels_100": {
+      "tp": 72,
+      "fp": 54,
+      "fn": 91,
+      "micro_f1": 0.4982698961937716
+    }
+  },
+  {
+    "model": "ml2",
+    "p50_ms": 117.6233000587672,
+    "quality_flagged": 0,
+    "image_labels_12": {
+      "tp": 15,
+      "fp": 3,
+      "fn": 6,
+      "micro_f1": 0.7692307692307693
+    },
+    "image_labels_100": {
+      "tp": 121,
+      "fp": 20,
+      "fn": 42,
+      "micro_f1": 0.7960526315789473
+    }
+  },
+  {
+    "model": "xcar",
+    "p50_ms": 44.23879971727729,
+    "quality_flagged": 0,
+    "image_labels_12": {
+      "tp": 5,
+      "fp": 11,
+      "fn": 16,
+      "micro_f1": 0.2702702702702703
+    },
+    "image_labels_100": {
+      "tp": 58,
+      "fp": 69,
+      "fn": 105,
+      "micro_f1": 0.4
+    }
+  },
+  {
+    "model": "yolov8s-worldv2",
+    "p50_ms": 28.61395012587309,
+    "quality_flagged": 0,
+    "image_labels_12": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 21,
+      "micro_f1": 0.0
+    },
+    "image_labels_100": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 163,
+      "micro_f1": 0.0
+    }
+  }
+]

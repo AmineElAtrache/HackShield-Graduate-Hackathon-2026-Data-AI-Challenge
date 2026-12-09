@@ -1,0 +1,149 @@
+{
+  "model": "autops11",
+  "status": "measured",
+  "split": "smoke",
+  "sha256": "78e75d378a10db04ce83e5019ef37f42b211f99e9a8bf229352ffd1e4a78b50a",
+  "bytes": 20504413,
+  "device": "NVIDIA GeForce RTX 4060 Laptop GPU",
+  "backend": "dml",
+  "provider_events": {
+    "DmlExecutionProvider": 11
+  },
+  "resolution": 640,
+  "batch": 1,
+  "precision_mode": "fp32",
+  "native_classes": {
+    "0": "dent",
+    "1": "scratch",
+    "2": "crack",
+    "3": "glass_shatter",
+    "4": "lamp_broken",
+    "5": "tire_flat"
+  },
+  "mapped_categories": [
+    "broken_glass",
+    "broken_lamp",
+    "dent",
+    "paint_scratch"
+  ],
+  "load_s": 15.038404100108892,
+  "images": 8,
+  "errors": 0,
+  "inconclusive_rate": 0.125,
+  "negative_images": 2,
+  "negative_fp_images": 2,
+  "negative_attempted": 2,
+  "mean_ms": 149.026325030718,
+  "p95_ms": 205.64336508978158,
+  "peak_torch_mib": null,
+  "operating_point": {
+    "tp": 2,
+    "fp": 10,
+    "fn": 17,
+    "precision": 0.16666666666666666,
+    "recall": 0.10526315789473684,
+    "f1": 0.12903225806451613,
+    "per_class": {
+      "broken_glass": {
+        "tp": 0,
+        "fp": 0,
+        "fn": 3,
+        "precision": null,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "broken_lamp": {
+        "tp": 2,
+        "fp": 1,
+        "fn": 0,
+        "precision": 0.6666666666666666,
+        "recall": 1.0,
+        "f1": 0.8
+      },
+      "dent": {
+        "tp": 0,
+        "fp": 3,
+        "fn": 0,
+        "precision": 0.0,
+        "recall": null,
+        "f1": 0.0
+      },
+      "paint_scratch": {
+        "tp": 0,
+        "fp": 6,
+        "fn": 14,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      }
+    },
+    "confusion_counts": [
+      {
+        "actual": "background",
+        "predicted": "broken_lamp",
+        "count": 1
+      },
+      {
+        "actual": "background",
+        "predicted": "dent",
+        "count": 3
+      },
+      {
+        "actual": "background",
+        "predicted": "paint_scratch",
+        "count": 6
+      },
+      {
+        "actual": "broken_glass",
+        "predicted": "background",
+        "count": 3
+      },
+      {
+        "actual": "broken_lamp",
+        "predicted": "broken_lamp",
+        "count": 2
+      },
+      {
+        "actual": "paint_scratch",
+        "predicted": "background",
+        "count": 14
+      }
+    ]
+  },
+  "box": {
+    "map50_95": 0.15709174263648942,
+    "map50": 0.34589349107279876,
+    "per_class_ap": {
+      "broken_glass": 0.0,
+      "broken_lamp": 0.4514851485148515,
+      "dent": null,
+      "paint_scratch": 0.019790079394616734
+    }
+  },
+  "common_box": {
+    "map50_95": 0.019790079394616734,
+    "map50": 0.03768047321839626,
+    "per_class_ap": {
+      "dent": null,
+      "paint_scratch": 0.019790079394616734
+    }
+  },
+  "common_mask": {
+    "map50_95": 0.011960991296553194,
+    "map50": 0.0480523728425254,
+    "per_class_ap": {
+      "dent": null,
+      "paint_scratch": 0.011960991296553194
+    }
+  },
+  "mask": {
+    "map50_95": 0.03344244264340552,
+    "map50": 0.05809666553496721,
+    "per_class_ap": {
+      "broken_glass": 0.0,
+      "broken_lamp": 0.08836633663366336,
+      "dent": null,
+      "paint_scratch": 0.011960991296553194
+    }
+  }
+}
