@@ -50,6 +50,8 @@ The installed Ollama tag resolved to a quantized thinking variant. The initial 3
 
 ## Claim handoff and demonstration
 
+Amine's `qwen3.5:4b` text model was downloaded and all registry layer checksums were verified. On the RTX 4060 it returned the required JSON in 12.75 s from a cold start and 0.327 s on the warm repeat. Ollama reported 3.13 GiB of resident VRAM. The probe requested one hour of residency when it finished. These timings are for one short text prompt at batch one. [Text-model runtime profile](runtime-qwen3.5-4b.json)
+
 On four public synthetic cases the fixture pipeline matched coverage, route, risk and all required clause citations on 4/4. The single Qwen model given the case packet matched all four checks on 1/4. Qwen given only the extracted evidence also matched 1/4. For example, both Qwen profiles routed the missing-estimate case automatically although the expected outcome was human review. Keep final routing with the existing claim pipeline. The separate image-only PDF probe recovered DEV-001, 2026-11-18 and EUR 1,850 in 1.63 s. One synthetic scan cannot establish OCR accuracy. [Case-by-case baseline](claim-baseline.json)
 
 The local hybrid demo produced three detector regions, two semantic observations and a validated hash-bound replay. `VisionResultOverlay` type-checked against React. A DOM interaction test clicked a region and recovered its corresponding evidence ID. Five synthetic responses cover success, low quality, empty detections, disagreement and missing weights. The live example and backup are kept in `data/raw/vision/demo/`. [Handoff scenarios](../replay/scenarios.json) · [Quality checks](quality-checks.json)
