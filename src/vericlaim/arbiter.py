@@ -40,10 +40,11 @@ class Snapshot:
     issues: tuple[str, ...]
     signals: tuple[Signal, ...]
     ruleset_supported: bool
+    profile: Literal["fixture", "native_pdf", "ocr_pdf"] = "fixture"
 
     @property
     def score(self) -> float:
-        return round(min(1.0, sum(signal.contribution for signal in self.signals)), 4)
+        return round(min(1.0, sum((signal.contribution for signal in self.signals), 0.0)), 4)
 
 
 FRAUD_THRESHOLD = 0.65
@@ -164,5 +165,5 @@ def decide(snapshot: Snapshot) -> dict:
         "evidence_completeness": "sufficient" if route == "automatic" else "requires_review",
         "explanation": explanation,
         "needs_human_review": route != "automatic",
-        "profile": "fixture",
+        "profile": snapshot.profile,
     }

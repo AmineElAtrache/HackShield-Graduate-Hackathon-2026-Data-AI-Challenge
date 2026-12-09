@@ -1,0 +1,168 @@
+"""Persist claim snapshots and record local review actions in SQLite."""
+
+import json
+import sqlite3
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+from threading import Lock
+from uuid import uuid4
+
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS claim_runs (
+    run_id TEXT PRIMARY KEY,
+    claim_id TEXT NOT NULL,
+    route TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    snapshot TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS reviews (
+    run_id TEXT PRIMARY KEY REFERENCES claim_runs(run_id),
+    status TEXT NOT NULL CHECK (status IN ('pending', 'evidence_requested')),
+    revision INTEGER NOT NULL CHECK (revision >= 0)
+);
+CREATE TABLE IF NOT EXISTS review_events (
+    event_id TEXT PRIMARY KEY,
+    run_id TEXT NOT NULL REFERENCES reviews(run_id),
+    action TEXT NOT NULL,
+    actor TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    previous_status TEXT NOT NULL,
+    new_status TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    UNIQUE (run_id, revision)
+);
+"""
+INITIALIZE_LOCK = Lock()
+
+
+class ReviewNotFound(LookupError):
+    """The run has no review item."""
+
+
+class ReviewConflict(ValueError):
+    """The requested review transition is stale or has already happened."""
+
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="microseconds")
+
+
+@contextmanager
+def _connection(db_path: Path):
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    connection = sqlite3.connect(db_path, timeout=5, isolation_level=None)
+    try:
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA foreign_keys = ON")
+        with INITIALIZE_LOCK:
+            if connection.execute("PRAGMA journal_mode").fetchone()[0] != "wal":
+                connection.execute("PRAGMA journal_mode = WAL").fetchone()
+            connection.executescript(SCHEMA)
+        yield connection
+    finally:
+        connection.close()
+
+
+def save_run(db_path: Path, result: dict, *, run_id: str | None = None) -> str:
+    run_id = run_id or uuid4().hex
+    decision = result["decision"]
+    snapshot = json.dumps(result, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+    with _connection(db_path) as connection, connection:
+        connection.execute("BEGIN IMMEDIATE")
+        connection.execute(
+            "INSERT INTO claim_runs (run_id, claim_id, route, created_at, snapshot) VALUES (?, ?, ?, ?, ?)",
+            (run_id, decision["claim_id"], decision["route"], _utc_now(), snapshot),
+        )
+        if decision["route"] in {"human_review", "fraud_review"}:
+            connection.execute(
+                "INSERT INTO reviews (run_id, status, revision) VALUES (?, 'pending', 0)",
+                (run_id,),
+            )
+    return run_id
+
+
+def _read_run(connection: sqlite3.Connection, run_id: str) -> dict | None:
+    row = connection.execute(
+        """
+        SELECT claim_runs.created_at, claim_runs.snapshot, reviews.status, reviews.revision
+        FROM claim_runs LEFT JOIN reviews USING (run_id)
+        WHERE claim_runs.run_id = ?
+        """,
+        (run_id,),
+    ).fetchone()
+    if row is None:
+        return None
+
+    review = None
+    if row["status"] is not None:
+        events = connection.execute(
+            """
+            SELECT event_id, action, actor, created_at, reason, previous_status, new_status, revision
+            FROM review_events WHERE run_id = ? ORDER BY revision
+            """,
+            (run_id,),
+        )
+        review = {
+            "status": row["status"],
+            "revision": row["revision"],
+            "events": [dict(event) for event in events],
+        }
+    return {
+        **json.loads(row["snapshot"]),
+        "run_id": run_id,
+        "created_at": row["created_at"],
+        "review": review,
+    }
+
+
+def get_run(db_path: Path, run_id: str) -> dict | None:
+    with _connection(db_path) as connection, connection:
+        connection.execute("BEGIN")
+        return _read_run(connection, run_id)
+
+
+def list_reviews(db_path: Path) -> list[dict]:
+    with _connection(db_path) as connection:
+        rows = connection.execute(
+            """
+            SELECT run_id, claim_id, route, created_at, status, revision
+            FROM reviews JOIN claim_runs USING (run_id)
+            ORDER BY created_at DESC, run_id DESC
+            """
+        )
+        return [dict(row) for row in rows]
+
+
+def request_more_evidence(
+    db_path: Path, run_id: str, expected_revision: int, reason: str,
+) -> dict:
+    with _connection(db_path) as connection, connection:
+        connection.execute("BEGIN IMMEDIATE")
+        updated = connection.execute(
+            """
+            UPDATE reviews
+            SET status = 'evidence_requested', revision = revision + 1
+            WHERE run_id = ? AND revision = ? AND status = 'pending'
+            """,
+            (run_id, expected_revision),
+        )
+        if updated.rowcount != 1:
+            if connection.execute("SELECT 1 FROM reviews WHERE run_id = ?", (run_id,)).fetchone() is None:
+                raise ReviewNotFound(run_id)
+            raise ReviewConflict(run_id)
+
+        connection.execute(
+            """
+            INSERT INTO review_events (
+                event_id, run_id, action, actor, created_at, reason, previous_status, new_status, revision
+            )
+            VALUES (?, ?, 'request_more_evidence', 'local_reviewer', ?, ?, 'pending', 'evidence_requested', ?)
+            """,
+            (uuid4().hex, run_id, _utc_now(), reason, expected_revision + 1),
+        )
+        result = _read_run(connection, run_id)
+        assert result is not None
+        return result

@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "run_id": "run-dev-002",
+  "attachment_id": "att-synthetic-blurred-photo",
+  "profile": "fixture",
+  "status": "low_quality",
+  "width": 1280,
+  "height": 720,
+  "quality_reasons": ["motion_blur"],
+  "detections": [],
+  "semantic_observations": [],
+  "elapsed_ms": null
+}

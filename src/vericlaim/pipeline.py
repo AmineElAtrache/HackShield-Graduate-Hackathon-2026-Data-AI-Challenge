@@ -4,35 +4,35 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
 import xml.etree.ElementTree as ET
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Literal
 
 from .arbiter import Evidence, Signal, Snapshot, decide
-from .fixtures import Claim, Estimate, load_claims, load_clauses, load_policies, read_estimate
+from .fixtures import Claim, Estimate, SourceSpan, load_claims, load_clauses, load_policies, read_estimate
+from .verifier import (
+    AMOUNT_GAP_MIN_CENTS,
+    AMOUNT_GAP_MIN_PERCENT,
+    PACKET_RELIABILITY,
+    STARTER_CONTRACT_SHA256,
+    bodywork_parts,
+    is_partial_scope,
+)
 
 
-# The first ruleset applies only to the original, normalized organizer clauses.
-STARTER_CONTRACT_SHA256 = "a9ae8351ed128cb8e4e46a3fd28186e4277facc55db73bd5953c70aa7fe25729"
 SVG_NS = "{http://www.w3.org/2000/svg}"
-BODYWORK_PARTS = {"aile": "fender", "portiere": "door", "pare-chocs": "bumper"}
-SIDES = {"gauche": "left", "droite": "right"}
-AMOUNT_GAP_MIN_CENTS = 50_000
-AMOUNT_GAP_MIN_PERCENT = 30
-PACKET_RELIABILITY = 0.80
 
 
-def _bodywork_parts(text: str) -> set[tuple[str, str]]:
-    sections = re.split(r"\s+et\s+|[,;]", text.casefold().replace("portière", "portiere"))
-    parts: set[tuple[str, str]] = set()
-    for section in sections:
-        for part, canonical in BODYWORK_PARTS.items():
-            if re.search(rf"\b{part}\b", section):
-                side = next((value for key, value in SIDES.items() if key in section), "")
-                parts.add((canonical, side))
-    return parts
+class UnknownFixtureError(ValueError):
+    """The requested ID is absent from the synthetic fixture pack."""
+
+
+@dataclass(frozen=True)
+class PreparedEvaluation:
+    snapshot: Snapshot
+    contract_sha256: str
+    result: dict
 
 
 def _visual_fixture(path: Path, index: int) -> Evidence:
@@ -44,7 +44,7 @@ def _visual_fixture(path: Path, index: int) -> Evidence:
     if root.tag != f"{SVG_NS}svg" or "syntheti" not in title.casefold() or not description:
         raise ValueError("unsupported fixture illustration")
     # The SVG annotations are authored metadata for the CPU fixture only.
-    parts = _bodywork_parts(description) if "zone rouge" in description.casefold() else set()
+    parts = bodywork_parts(description) if "zone rouge" in description.casefold() else set()
     return Evidence(
         evidence_id=f"ev-fixture-image-{index}",
         source_type="image",
@@ -58,22 +58,38 @@ def _visual_fixture(path: Path, index: int) -> Evidence:
     )
 
 
+def _repair_field(
+    estimate: Estimate, field: str, line: int, span: SourceSpan | None, text: str, value: dict,
+) -> Evidence:
+    locator = f"{estimate.source_name}#L{line}"
+    attributes = {"evidence_kind": "observation", **value}
+    if span is not None:
+        locator = f"{estimate.source_name}#page={span.page_number}&line={line}"
+        attributes["profile"] = span.method
+        attributes["source_span"] = {
+            "page_number": span.page_number,
+            "start_offset": span.start,
+            "end_offset": span.end,
+        }
+    return Evidence(f"ev-repair-{field}", "pdf", locator, text, attributes)
+
+
 def _repair_evidence(estimate: Estimate) -> tuple[Evidence, ...]:
     return (
-        Evidence(
-            "ev-repair-date", "pdf", f"{estimate.source_name}#L{estimate.date_line}",
+        _repair_field(
+            estimate, "date", estimate.date_line, estimate.date_span,
             f"The submitted estimate is dated {estimate.date.isoformat()}.",
-            {"evidence_kind": "observation", "issue_date": estimate.date.isoformat()},
+            {"issue_date": estimate.date.isoformat()},
         ),
-        Evidence(
-            "ev-repair-total", "pdf", f"{estimate.source_name}#L{estimate.total_line}",
+        _repair_field(
+            estimate, "total", estimate.total_line, estimate.total_span,
             f"The explicit tax-included estimate total is EUR {estimate.total_cents / 100:.2f}.",
-            {"evidence_kind": "observation", "amount_cents": estimate.total_cents},
+            {"amount_cents": estimate.total_cents},
         ),
-        Evidence(
-            "ev-repair-scope", "pdf", f"{estimate.source_name}#L{estimate.scope_line}",
+        _repair_field(
+            estimate, "scope", estimate.scope_line, estimate.scope_span,
             f"The estimate lists this repair scope: {estimate.scope}.",
-            {"evidence_kind": "observation", "scope": estimate.scope},
+            {"scope": estimate.scope},
         ),
     )
 
@@ -86,18 +102,20 @@ def _reconcile(
         return "unknown", (), ()
 
     repair_ids = ("ev-repair-date", "ev-repair-total", "ev-repair-scope")
-    quote_parts = _bodywork_parts(estimate.scope)
+    quote_parts = bodywork_parts(estimate.scope)
     if claim.incident_type == "mechanical_failure" and quote_parts:
         issues.append("bodywork_estimate_outside_mechanical_scope")
         return "unrelated", repair_ids, ()
 
     related_images = [
         image.evidence_id for image in images
-        if any(tuple(part) in quote_parts for part in image.attributes["annotated_damage_parts"])
+        if any(
+            tuple(part) in quote_parts for part in image.attributes.get(
+                "observed_damage_parts", image.attributes.get("annotated_damage_parts", [])
+            )
+        )
     ]
-    scope_tokens = set(re.findall(r"\w+", estimate.scope.casefold()))
-    partial_scope = bool(scope_tokens & {"partial", "partiel", "partielle", "provisional", "acompte"})
-    if claim.incident_type != "collision" or not related_images or partial_scope:
+    if claim.incident_type != "collision" or not related_images or is_partial_scope(estimate.scope):
         issues.append("repair_scope_unconfirmed")
         return "unknown", repair_ids, ()
 
@@ -124,10 +142,53 @@ def _reconcile(
     return "provisional", (*repair_ids, *related_images), tuple(signals)
 
 
-def evaluate_claim(data_root: Path, claim_id: str) -> dict:
+def get_fixture_claim(data_root: Path, claim_id: str) -> Claim:
     claim = next((item for item in load_claims(data_root) if item.claim_id == claim_id), None)
     if claim is None:
-        raise ValueError(f"unknown synthetic claim ID: {claim_id}")
+        raise UnknownFixtureError(f"unknown synthetic claim ID: {claim_id}")
+    return claim
+
+
+def evaluate_claim(data_root: Path, claim_id: str) -> dict:
+    return prepare_claim(data_root, claim_id).result
+
+
+def prepare_claim(data_root: Path, claim_id: str) -> PreparedEvaluation:
+    claim = get_fixture_claim(data_root, claim_id)
+    return _evaluate(data_root, claim, _read_fixture_estimate(claim), profile="fixture")
+
+
+def prepare_uploaded_claim(
+    data_root: Path, claim: Claim, estimate: Estimate | None, document_reason: str | None,
+    vision: Evidence | None = None,
+) -> PreparedEvaluation:
+    profile = "native_pdf"
+    if estimate is not None and any(
+        span is not None and span.method == "ocr_pdf"
+        for span in (estimate.date_span, estimate.scope_span, estimate.total_span)
+    ):
+        profile = "ocr_pdf"
+    return _evaluate(data_root, claim, (estimate, document_reason), profile=profile, vision=vision)
+
+
+def _read_fixture_estimate(claim: Claim) -> tuple[Estimate | None, str | None]:
+    candidates = [path for path in dict.fromkeys(claim.attachments) if path.suffix.lower() == ".txt"]
+    if len(candidates) > 1:
+        return None, "ambiguous_estimate_selection"
+    if not candidates:
+        return None, None
+    try:
+        return read_estimate(candidates[0]), None
+    except (ValueError, OSError):
+        return None, "estimate_unreadable"
+
+
+def _evaluate(
+    data_root: Path, claim: Claim, document: tuple[Estimate | None, str | None], *,
+    profile: Literal["fixture", "native_pdf", "ocr_pdf"],
+    vision: Evidence | None = None,
+) -> PreparedEvaluation:
+    estimate, document_reason = document
     policy = load_policies(data_root).get(claim.policy_id)
     clauses = load_clauses(data_root)
     contract_sha256 = hashlib.sha256(json.dumps(clauses, sort_keys=True).encode()).hexdigest()
@@ -174,31 +235,33 @@ def evaluate_claim(data_root: Path, claim_id: str) -> dict:
 
     images = []
     issues = []
-    for index, attachment in enumerate(claim.attachments):
-        if attachment.suffix.lower() != ".svg":
-            continue
-        try:
-            images.append(_visual_fixture(attachment, index))
-        except (ET.ParseError, ValueError, OSError):
-            issues.append("fixture_image_unreadable")
+    if vision is None:
+        for index, attachment in enumerate(claim.attachments):
+            if attachment.suffix.lower() != ".svg":
+                continue
+            try:
+                images.append(_visual_fixture(attachment, index))
+            except (ET.ParseError, ValueError, OSError):
+                issues.append("fixture_image_unreadable")
+    else:
+        images.append(vision)
+        status = vision.attributes["status"]
+        if status != "ok":
+            issues.append(f"vision_{status}")
+        elif vision.attributes["disagreed_regions"]:
+            issues.append("vision_damage_disagreement")
     evidences.extend(images)
 
-    estimate = None
-    text_estimates = [path for path in dict.fromkeys(claim.attachments) if path.suffix.lower() == ".txt"]
-    if len(text_estimates) == 1:
-        try:
-            estimate = read_estimate(text_estimates[0])
-        except (ValueError, OSError):
-            issues.append("estimate_unreadable")
-        else:
-            evidences.extend(_repair_evidence(estimate))
-    elif len(text_estimates) > 1:
-        issues.append("ambiguous_estimate_selection")
+    if estimate is not None:
+        evidences.extend(_repair_evidence(estimate))
+    if document_reason:
+        issues.append(document_reason)
 
     link, repair_ids, signals = _reconcile(claim, estimate, images, issues)
     snapshot = Snapshot(
         claim.claim_id, tuple(evidences), link, repair_ids, tuple(issues), signals,
         ruleset_supported=contract_sha256 == STARTER_CONTRACT_SHA256,
+        profile=profile,
     )
     decision = decide(snapshot)
     reconciliation_status = {
@@ -206,7 +269,7 @@ def evaluate_claim(data_root: Path, claim_id: str) -> dict:
         "unknown": "insufficient_evidence",
         "unrelated": "unrelated_evidence",
     }[link]
-    return {
+    result = {
         "decision": decision,
         "evidence_store": {
             "claim_id": claim.claim_id,
@@ -225,3 +288,4 @@ def evaluate_claim(data_root: Path, claim_id: str) -> dict:
             }],
         },
     }
+    return PreparedEvaluation(snapshot, contract_sha256, result)

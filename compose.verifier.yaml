@@ -1,0 +1,15 @@
+services:
+  verifier:
+    image: vericlaim-verifier:local
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: Dockerfile.verifier
+    network_mode: none
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    user: "65532:65532"
+    stdin_open: true

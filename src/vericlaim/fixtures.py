@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 
 @dataclass(frozen=True)
@@ -32,6 +33,16 @@ class Policy:
 
 
 @dataclass(frozen=True)
+class SourceSpan:
+    """A half-open range in the extracted text of a one-based PDF page."""
+
+    page_number: int
+    start: int
+    end: int
+    method: Literal["native_pdf", "ocr_pdf"] = "native_pdf"
+
+
+@dataclass(frozen=True)
 class Estimate:
     date: date
     total_cents: int
@@ -40,6 +51,15 @@ class Estimate:
     date_line: int
     total_line: int
     scope_line: int
+    date_span: SourceSpan | None = None
+    total_span: SourceSpan | None = None
+    scope_span: SourceSpan | None = None
+
+
+class EstimateParseError(ValueError):
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
 
 
 CLAUSE_HEADING = re.compile(r"(?m)^## Clause (C-[0-9]+) - [^\n]+$")
@@ -157,33 +177,65 @@ def load_clauses(data_root: Path) -> dict[str, str]:
 
 
 def read_estimate(path: Path) -> Estimate:
-    fields: dict[str, tuple[str, int]] = {}
+    return parse_labeled_estimate([(None, path.read_text(encoding="utf-8-sig"))], path.name)
+
+
+def parse_labeled_estimate(
+    pages: Iterable[tuple[int | None, str]], source_name: str, *,
+    ocr_pages: frozenset[int] = frozenset(),
+) -> Estimate:
+    """Read the starter estimate's explicit date, gross EUR total and repair scope."""
+    fields: dict[str, tuple[str, int, SourceSpan | None]] = {}
     labels = ("date du devis", "montant total ttc", "zone")
-    for line_number, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
-        label, separator, value = line.partition(":")
-        label = " ".join(label.lower().split())
-        if not separator or label not in labels:
-            continue
-        if label in fields:
-            raise ValueError(f"duplicate estimate field: {label}")
-        fields[label] = (_text(value, label), line_number)
+    for page_number, page_text in pages:
+        offset = 0
+        for line_number, line in enumerate(page_text.splitlines(keepends=True), 1):
+            start = offset
+            offset += len(line)
+            label, separator, value = line.partition(":")
+            label = " ".join(label.lower().split())
+            if not separator or label not in labels:
+                continue
+            if label in fields:
+                raise EstimateParseError("estimate_ambiguous", f"duplicate estimate field: {label}")
+            value = value.strip()
+            if not value:
+                raise EstimateParseError("estimate_invalid_fields", f"{label} must contain text")
+            span = (
+                SourceSpan(
+                    page_number, start, start + len(line.rstrip()),
+                    "ocr_pdf" if page_number in ocr_pages else "native_pdf",
+                )
+                if page_number is not None else None
+            )
+            fields[label] = (value, line_number, span)
 
     missing = [label for label in labels if label not in fields]
     if missing:
-        raise ValueError(f"missing estimate fields: {', '.join(missing)}")
-    date_text, date_line = fields["date du devis"]
-    total_text, total_line = fields["montant total ttc"]
-    scope, scope_line = fields["zone"]
+        raise EstimateParseError("estimate_missing_fields", f"missing estimate fields: {', '.join(missing)}")
+    date_text, date_line, date_span = fields["date du devis"]
+    total_text, total_line, total_span = fields["montant total ttc"]
+    scope, scope_line, scope_span = fields["zone"]
     total = EURO_TOTAL.fullmatch(total_text)
     if total is None:
-        raise ValueError("montant total ttc must be an explicit EUR amount")
+        raise EstimateParseError("estimate_invalid_fields", "montant total ttc must be an explicit EUR amount")
     amount = re.sub(r"\s", "", total["amount"]).replace(",", ".")
+    if len(amount.partition(".")[0]) > 12:
+        raise EstimateParseError("estimate_invalid_fields", "montant total ttc exceeds the supported range")
+    try:
+        issued_on = _date(date_text, "date du devis")
+        total_cents = _cents(Decimal(amount), "montant total ttc")
+    except ValueError as exc:
+        raise EstimateParseError("estimate_invalid_fields", str(exc)) from exc
     return Estimate(
-        date=_date(date_text, "date du devis"),
-        total_cents=_cents(Decimal(amount), "montant total ttc"),
+        date=issued_on,
+        total_cents=total_cents,
         scope=scope,
-        source_name=path.name,
+        source_name=source_name,
         date_line=date_line,
         total_line=total_line,
         scope_line=scope_line,
+        date_span=date_span,
+        total_span=total_span,
+        scope_span=scope_span,
     )
