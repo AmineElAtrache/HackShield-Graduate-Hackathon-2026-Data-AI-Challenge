@@ -8,11 +8,14 @@ import os
 import re
 import wave
 from datetime import date
+from decimal import Decimal
+from fractions import Fraction
 from typing import Annotated, Literal
 from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .arabic_numbers import normalize_cardinals
 from .arbiter import Evidence
 
 
@@ -24,6 +27,8 @@ ASR_MODEL = "muse-voice-transcribe-1.0"
 ASR_TIMEOUT_SECONDS = 45
 ASR_KEYWORDS = [
     "constat", "devis", "pare-chocs", "portière", "aile", "collision", "franchise", "sinistre", "panne",
+    "الكسيدة", "دخل فيا", "ضربني", "ماكانتش كسيدة", "الموطور", "البان", "درهم", "نونبر",
+    "الطوموبيل", "الكونسطا", "الدوفي", "الكاراج", "البارشوك", "الديباناج",
 ]
 # An amount is a conflict only when it differs from the form by both of these margins.
 AMOUNT_CONFLICT_MIN_CENTS = 5_000
@@ -68,8 +73,30 @@ class StatementFact(BaseModel):
 
     kind: Literal["incident_date", "amount_cents", "event_type"]
     value: str | int
+    currency: Literal["EUR", "MAD"] | None = None
     turn_id: int
     quote: str
+
+
+class ExchangeRate(BaseModel):
+    mad_per_eur: str
+    date: date
+    source: str
+
+
+def _configured_exchange_rate() -> ExchangeRate | None:
+    rate = os.getenv("VERICLAIM_FX_MAD_PER_EUR", "").strip()
+    rate_date = os.getenv("VERICLAIM_FX_RATE_DATE", "").strip()
+    source = os.getenv("VERICLAIM_FX_RATE_SOURCE", "").strip()
+    if not source or not re.fullmatch(r"[0-9]{1,12}(?:\.[0-9]{1,12})?", rate) or Decimal(rate) <= 0:
+        return None
+    try:
+        parsed_date = date.fromisoformat(rate_date)
+    except ValueError:
+        return None
+    if rate_date != parsed_date.isoformat():
+        return None
+    return ExchangeRate(mad_per_eur=rate, date=parsed_date, source=source)
 
 
 def validate_wav(content: bytes) -> WavInfo:
@@ -146,7 +173,7 @@ def transcribe(content: bytes) -> Transcript:
         if not turns and isinstance(body.get("transcript"), str) and body["transcript"].strip():
             turns = [Turn(turn_id=0, start_ms=0, end_ms=int(body.get("audioDurationMs") or 0),
                           text=body["transcript"].strip())]
-        if any(turn.end_ms < turn.start_ms for turn in turns):
+        if len({turn.turn_id for turn in turns}) != len(turns) or any(turn.end_ms < turn.start_ms for turn in turns):
             raise ValueError
         return Transcript(status="transcribed", model=ASR_MODEL,
                           duration_ms=body.get("audioDurationMs"), turns=turns)
@@ -164,31 +191,38 @@ MONTHS = {
     "نونبر": 11, "نوفمبر": 11, "دجنبر": 12, "ديسمبر": 12,
 }
 MONTH_PATTERN = "|".join(sorted(map(re.escape, MONTHS), key=len, reverse=True))
+ARABIC_DATE_CUE = re.compile(r"(?<!\w)(?:اليوم|يوم|نهار|البارح|البارحة|أمس|امس|تاريخ|" +
+                             "|".join(month for month in MONTHS if "\u0600" <= month[0] <= "\u06ff") + r")(?!\w)")
 DATE_PATTERNS = (
     re.compile(r"\b(?P<y>20\d{2})-(?P<m>\d{1,2})-(?P<d>\d{1,2})\b"),
     re.compile(r"\b(?P<d>\d{1,2})[/.](?P<m>\d{1,2})[/.](?P<y>20\d{2})\b"),
     re.compile(rf"(?<!\w)(?:le |on |the |يوم )?(?P<d>\d{{1,2}})(?:er|st|nd|rd|th)? (?:de )?(?P<mn>{MONTH_PATTERN})(?: (?P<y>20\d{{2}}))?(?!\w)", re.I),
     re.compile(rf"(?<!\w)(?P<mn>{MONTH_PATTERN}) (?P<d>\d{{1,2}})(?:st|nd|rd|th)?,? (?P<y>20\d{{2}})(?!\w)", re.I),
 )
+DIRHAM_UNIT = r"(?:MAD|DHS?|dirhams?|(?:ال)?درهم|(?:ال)?دراهم)"
+AMBIGUOUS_UNIT = re.compile(r"\b(?:و?(?:ال)?(?:ريال(?:ات)?|مليون(?:ين|ان|ات)?|ملايين)|riyals?|rials?)\b", re.I)
 AMOUNT_PATTERN = re.compile(
-    r"(?:(?:eur|€)\s?(?P<a>\d{1,3}(?:[ .\u202f]\d{3})+|\d+)(?:[,.](?P<ac>\d{2}))?)"
-    r"|(?:(?P<b>\d{1,3}(?:[ .\u202f]\d{3})+|\d+)(?:[,.](?P<bc>\d{2}))?\s?(?:euros?|eur|€|يورو|أورو|اورو))",
+    rf"(?:(?<!\w)(?P<prefix>eur|€|{DIRHAM_UNIT})\s?(?P<a>\d{{1,3}}(?:[ .\u202f]\d{{3}})+|\d+)(?:[,.](?P<ac>\d{{2}}))?)"
+    rf"|(?:(?P<b>\d{{1,3}}(?:[ .\u202f]\d{{3}})+|\d+)(?:[,.](?P<bc>\d{{2}}))?\s?(?P<suffix>euros?|eur|€|يورو|أورو|اورو|{DIRHAM_UNIT})(?!\w))",
     re.I,
 )
+DARIJA_COLLISION = r"(?:ال)?كسيدة|دخل(?:ات)?\s+فيا|ضربني|تضربات"
+DARIJA_MECHANICAL = r"(?:ال)?موطور|(?:ال)?بان"
 INCIDENT_CONTEXT = re.compile(
     r"\b(?:accident|collision|choc|percut\w*|heurt\w*|accroch\w*|sinistre|incident|crash\w*|hit|panne|breakdown)\b|"
-    r"حادث|اصطدام|عطل", re.I,
+    rf"حادث|اصطدام|عطل|عطب|مضروبة|\b(?:{DARIJA_COLLISION}|{DARIJA_MECHANICAL})\b", re.I,
 )
 NEGATED_COLLISION = re.compile(
     r"\bpas (?:eu )?(?:de |d')(?:collision|choc|accident)\b|\baucune? (?:collision|choc)\b|"
     r"\bno collision\b|\bdid(?: not|n't) hit\b|\bwasn't (?:an )?accident\b|"
-    r"لم يكن (?:هناك )?(?:اصطدام|حادث)|بدون اصطدام", re.I,
+    r"لم يكن (?:هناك )?(?:اصطدام|حادث)|بدون اصطدام|بلا (?:كسيدة|صدمة)|ما ضربت والو|"
+    r"ما\s*(?:كانت|وقعات)(?:ش)?\s+(?:حتى\s+)?(?:شي\s+)?(?:كسيدة|صدمة)", re.I,
 )
 COLLISION = re.compile(
-    r"\b(?:collision|choc|percut\w*|heurt\w*|accroch\w*|crash\w*|hit|rear-ended)\b|اصطدام|صدم", re.I,
+    rf"\b(?:collision|choc|percut\w*|heurt\w*|accroch\w*|crash\w*|hit|rear-ended|{DARIJA_COLLISION})\b|اصطدام|صدم", re.I,
 )
-MECHANICAL = re.compile(r"\b(?:panne|moteur|breakdown|engine (?:failure|stopped))\b|عطل|المحرك", re.I)
-ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
+MECHANICAL = re.compile(rf"\b(?:panne|moteur|breakdown|engine (?:failure|stopped)|{DARIJA_MECHANICAL})\b|عطل|المحرك", re.I)
+ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
 FRENCH_NUMBERS = {
     "zéro": 0, "zero": 0, "un": 1, "une": 1, "deux": 2, "trois": 3, "quatre": 4, "cinq": 5, "six": 6,
     "sept": 7, "huit": 8, "neuf": 9, "dix": 10, "onze": 11, "douze": 12, "treize": 13, "quatorze": 14,
@@ -235,46 +269,67 @@ def normalize_numbers(text: str) -> str:
     return NUMBER_RUN.sub(replace, text)
 
 
-def _quote(text: str, match: re.Match) -> str:
-    return text[match.start():match.end()].strip()
-
-
-def statement_facts(turns: list[Turn]) -> list[StatementFact]:
-    """Extract facts with deterministic patterns. Each quote is taken from the turn text
-    after spelled numbers are written as digits."""
+def _extract_statement(turns: list[Turn]) -> tuple[list[StatementFact], list[dict], list[int]]:
     facts: list[StatementFact] = []
+    ambiguous_amounts = []
+    unclear_dates = []
     for turn in turns:
-        text = normalize_numbers(turn.text)
+        source = normalize_numbers(turn.text)
+        text, offsets = normalize_cardinals(source)
+
+        def quote(match: re.Match) -> str:
+            return source[offsets[match.start()]:offsets[match.end()]].strip()
+
         if INCIDENT_CONTEXT.search(text):
+            date_found = False
             for pattern in DATE_PATTERNS:
                 for match in pattern.finditer(text):
                     groups = match.groupdict()
                     month = MONTHS[groups["mn"].casefold()] if groups.get("mn") else int(groups["m"])
                     try:
                         day = int(groups["d"])
-                        value = (date(int(groups["y"]), month, day).isoformat() if groups.get("y")
-                                 else f"--{month:02d}-{day:02d}")
+                        parsed = date(int(groups.get("y") or 2000), month, day)
+                        value = parsed.isoformat() if groups.get("y") else parsed.strftime("--%m-%d")
                     except ValueError:
                         continue
                     facts.append(StatementFact(kind="incident_date", value=value, turn_id=turn.turn_id,
-                                               quote=_quote(text, match)))
+                                               quote=quote(match)))
+                    date_found = True
+            if not date_found and ARABIC_DATE_CUE.search(text):
+                unclear_dates.append(turn.turn_id)
+        amount_spans = []
         for match in AMOUNT_PATTERN.finditer(text):
             whole = re.sub(r"[ .\u202f]", "", match.group("a") or match.group("b"))
             cents = int(match.group("ac") or match.group("bc") or 0)
+            unit = match.group("prefix") or match.group("suffix")
             facts.append(StatementFact(kind="amount_cents", value=int(whole) * 100 + cents,
-                                       turn_id=turn.turn_id, quote=_quote(text, match)))
+                                       currency="MAD" if re.fullmatch(DIRHAM_UNIT, unit, re.I) else "EUR",
+                                       turn_id=turn.turn_id, quote=quote(match)))
+            amount_spans.append((offsets[match.start()], offsets[match.end()]))
+        spoken, original_offsets = normalize_cardinals(source, rewrite_numbers=False)
+        for match in AMBIGUOUS_UNIT.finditer(spoken):
+            start, end = original_offsets[match.start()], original_offsets[match.end()]
+            if not any(left <= start < right for left, right in amount_spans):
+                ambiguous_amounts.append({"turn_id": turn.turn_id, "quote": source[start:end]})
         for pattern, value in ((NEGATED_COLLISION, "no_collision"), (COLLISION, "collision"),
                                (MECHANICAL, "mechanical_failure")):
             if match := pattern.search(text):
                 facts.append(StatementFact(kind="event_type", value=value, turn_id=turn.turn_id,
-                                           quote=_quote(text, match)))
+                                           quote=quote(match)))
                 break
     by_turn = {turn.turn_id: normalize_numbers(turn.text) for turn in turns}
-    return [fact for fact in facts if fact.quote and fact.quote in by_turn.get(fact.turn_id, "")]
+    cited = [fact for fact in facts if fact.quote and fact.quote in by_turn.get(fact.turn_id, "")]
+    return cited, ambiguous_amounts, unclear_dates
+
+
+def statement_facts(turns: list[Turn]) -> list[StatementFact]:
+    """Extract facts with deterministic patterns and cite their transcript turns."""
+    return _extract_statement(turns)[0]
 
 
 def statement_conflicts(
     facts: list[StatementFact], incident_date: date, declared_amount_cents: int, incident_type: str,
+    *, exchange_rate: ExchangeRate | None = None,
 ) -> list[ConflictCode]:
     conflicts: list[ConflictCode] = []
     for fact in facts:
@@ -284,7 +339,12 @@ def statement_conflicts(
             if stated != expected and "statement_date_conflict" not in conflicts:
                 conflicts.append("statement_date_conflict")
         elif fact.kind == "amount_cents":
-            gap = abs(int(fact.value) - declared_amount_cents)
+            compared_cents = int(fact.value)
+            if fact.currency == "MAD":
+                if exchange_rate is None:
+                    continue
+                compared_cents = Fraction(compared_cents) / Fraction(exchange_rate.mad_per_eur)
+            gap = abs(compared_cents - declared_amount_cents)
             if (gap >= AMOUNT_CONFLICT_MIN_CENTS and gap * 100 >= declared_amount_cents * AMOUNT_CONFLICT_MIN_PERCENT
                     and "statement_amount_conflict" not in conflicts):
                 conflicts.append("statement_amount_conflict")
@@ -300,13 +360,27 @@ def statement_evidence(
     transcript: Transcript, attachment_id: str, *, incident_date: date, declared_amount_cents: int,
     incident_type: str,
 ) -> Evidence:
-    facts = statement_facts(transcript.turns) if transcript.status == "transcribed" else []
-    conflicts = statement_conflicts(facts, incident_date, declared_amount_cents, incident_type)
+    facts, ambiguous_amounts, unclear = _extract_statement(transcript.turns if transcript.status == "transcribed" else [])
+    has_mad = any(fact.currency == "MAD" for fact in facts)
+    exchange_rate = _configured_exchange_rate() if has_mad else None
+    issues = []
+    if ambiguous_amounts:
+        issues.append("statement_amount_unit_ambiguous")
+    if has_mad:
+        issues.append("statement_currency_mismatch")
+    conflicts = statement_conflicts(facts, incident_date, declared_amount_cents, incident_type,
+                                    exchange_rate=exchange_rate)
     if transcript.status != "transcribed":
         claim = "The claimant voice note could not be transcribed and needs a listen by a reviewer."
     elif conflicts:
         claim = "The claimant voice note contradicts the claim form: " + ", ".join(
             code.removeprefix("statement_").removesuffix("_conflict") for code in conflicts) + "."
+    elif unclear:
+        claim = "The incident date in the voice note needs to be checked against the recording."
+    elif has_mad:
+        claim = "The voice note quotes a dirham amount. The claim form uses euros."
+    elif ambiguous_amounts:
+        claim = "The voice note contains an amount with an unclear currency or unit."
     else:
         claim = "The claimant voice note is consistent with the claim form."
     return Evidence(
@@ -318,8 +392,12 @@ def statement_evidence(
             "attachment_id": attachment_id,
             "duration_ms": transcript.duration_ms,
             "turns": [turn.model_dump() for turn in transcript.turns],
-            "facts": [fact.model_dump() for fact in facts],
+            "facts": [fact.model_dump(exclude_none=True) for fact in facts],
             "conflicts": conflicts,
+            "unclear_date_turn_ids": unclear,
+            "issues": issues,
+            "ambiguous_amount_units": ambiguous_amounts,
+            **({"exchange_rate": exchange_rate.model_dump(mode="json")} if exchange_rate else {}),
         },
         1.0 if transcript.status == "transcribed" else 0.0,
     )

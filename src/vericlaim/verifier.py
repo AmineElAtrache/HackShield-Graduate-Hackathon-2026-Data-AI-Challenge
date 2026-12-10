@@ -156,6 +156,7 @@ def _project_snapshot(snapshot: Snapshot, contract_sha256: str) -> dict:
             for entry in snapshot.evidences if entry.source_type == "image"
         ],
         "statement_conflicts": sorted(snapshot.statement_conflicts),
+        **({"statement_date_unclear": True} if snapshot.statement_date_unclear else {}),
     }
 
 
@@ -201,10 +202,12 @@ def make_request(run_id: str, snapshot: Snapshot, contract_sha256: str, proposal
 
 
 def _restore_snapshot(value: object) -> Snapshot:
+    # Older projections omit this optional flag. Only the boolean leaves the host.
+    optional = ("statement_date_unclear",) if isinstance(value, dict) and "statement_date_unclear" in value else ()
     facts = _object(
         value, "version", "claim_id", "profile", "incident_type", "incident_date",
         "declared_amount_cents", "contract_sha256", "clause_ids", "policy", "repair", "images",
-        "statement_conflicts",
+        "statement_conflicts", *optional,
     )
     if type(facts["version"]) is not int or facts["version"] != 1:
         raise VerificationError("invalid_request")
@@ -237,7 +240,8 @@ def _restore_snapshot(value: object) -> Snapshot:
     conflicts = [_choice(code, *STATEMENT_CONFLICTS) for code in _list(facts["statement_conflicts"], 3)]
     if conflicts != sorted(set(conflicts)):
         raise VerificationError("invalid_snapshot")
-    if conflicts:
+    unclear = _boolean(facts.get("statement_date_unclear", False))
+    if conflicts or unclear:
         entries.append(Evidence("ev-audio-statement", "audio", "", "", {}))
 
     images: dict[str, set[tuple[str, str]]] = {}
@@ -283,7 +287,7 @@ def _restore_snapshot(value: object) -> Snapshot:
                     ("ev-form-amount", "ev-repair-total", *scope_ids),
                 ))
     return Snapshot(
-        claim_id, tuple(entries), link, repair_ids, (), tuple(signals), supported, profile, tuple(conflicts),
+        claim_id, tuple(entries), link, repair_ids, (), tuple(signals), supported, profile, tuple(conflicts), unclear,
     )
 
 

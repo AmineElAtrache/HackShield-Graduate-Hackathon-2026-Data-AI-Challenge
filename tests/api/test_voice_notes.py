@@ -87,6 +87,9 @@ def test_transcribe_sends_endpointing_request_and_keeps_turn_times(monkeypatch):
     assert call["request"]["mode"] == "ENDPOINTING"
     assert call["request"]["audioEncoding"] == "WAV"
     assert call["request"]["languageBias"] == ["French", "Arabic"]
+    assert {"الكسيدة", "دخل فيا", "ضربني", "ماكانتش كسيدة", "الموطور", "البان", "درهم"} <= set(
+        call["request"]["keywords"]
+    )
     assert [(t.turn_id, t.start_ms, t.end_ms) for t in transcript.turns] == [(0, 0, 10220), (1, 10700, 14380)]
 
 
@@ -150,6 +153,169 @@ def test_conflict_routes_an_automatic_claim_to_review_without_changing_fraud_or_
 def test_fraud_route_keeps_priority_over_a_statement_conflict():
     conflicted = prepare_claim(ROOT / "data", "CLM-SYN-003", statement=statement(DATE_CONFLICT))
     assert conflicted.result["decision"]["route"] == "fraud_review"
+
+
+@pytest.mark.parametrize("text,kind,value", [
+    ("وقع لي حادث يوم سبعة عشر نونبر الفان وستة وعشرون", "incident_date", "2026-11-17"),
+    ("وقع الحادث نهار تسعود نونبر ألفين وستة وعشرين", "incident_date", "2026-11-09"),
+    ("الدوفي هو الف تمنمائة وخمسون يورو", "amount_cents", 185000),
+    ("الدوفي ثلاثة آلاف وأربعمائة يورو", "amount_cents", 340000),
+    ("الحادث يوم تمنتاش ماي", "incident_date", "--05-18"),
+])
+def test_spoken_arabic_numbers_retain_the_original_turn_quote(text, kind, value):
+    turn = audio.Turn(turn_id=4, start_ms=100, end_ms=1600, text=text)
+    fact, = audio.statement_facts([turn])
+    assert (fact.kind, fact.value, fact.turn_id) == (kind, value, 4)
+    assert fact.quote in turn.text
+
+
+@pytest.mark.parametrize("text,amounts", [
+    ("الدوفي ألف وخمسمية درهم", [(150000, "MAD")]),
+    ("ثلاثة لاف وربعمية درهم", [(340000, "MAD")]),
+    ("خَمْسة و عِشْرين دْرْهَم", [(2500, "MAD")]),
+    ("خلصت ميتين وخمسين درهم", [(25000, "MAD")]),
+    ("MAD 3 400,50. خمسة دراهم. 1 850 EUR.", [(340050, "MAD"), (500, "MAD"), (185000, "EUR")]),
+    ("الدوفي 200 DHS والفاتورة 210 DH", [(20000, "MAD"), (21000, "MAD")]),
+    ("الدوفي 200 dirham والفاتورة 210 dh", [(20000, "MAD"), (21000, "MAD")]),
+    ("الدّوفي تْسْعود لاف وتْمَنْمية أورو", [(980000, "EUR")]),
+])
+def test_currency_is_preserved_and_only_euros_compare_to_euro_form(text, amounts):
+    facts = audio.statement_facts([audio.Turn(turn_id=1, start_ms=20, end_ms=8000, text=text)])
+    assert [(f.value, f.currency) for f in facts] == amounts
+    expected = ["statement_amount_conflict"] if (980000, "EUR") in amounts else []
+    assert audio.statement_conflicts(facts, INCIDENT, DECLARED, "collision") == expected
+
+
+def test_moroccan_claim_vocabulary_examples():
+    samples = json.loads((ROOT / "demo/darija/vocabulary.json").read_bytes())["samples"]
+    def facts(index):
+        return audio.statement_facts([audio.Turn(turn_id=0, start_ms=0, end_ms=5000, text=samples[index]["text"])])
+    assert [(f.kind, f.value) for f in facts(0)] == [
+        ("incident_date", "2026-11-17"), ("amount_cents", 150000), ("event_type", "collision")]
+    assert not [f for f in facts(1) if f.kind == "amount_cents"]
+    assert [(f.value, f.currency) for f in facts(2)] == [(300000, "MAD"), (340000, "MAD")]
+    assert [(f.kind, f.value) for f in facts(3)] == [("amount_cents", 25000), ("event_type", "no_collision")]
+
+
+@pytest.mark.parametrize("event,value", [
+    ("الكسيدة وقعات", "collision"), ("دخل فيا", "collision"), ("ضربني", "collision"),
+    ("ماكانتش كسيدة", "no_collision"), ("الموطور حبس", "mechanical_failure"),
+    ("البان وقعات", "mechanical_failure"),
+])
+def test_darija_event_terms_keep_the_spoken_date(event, value):
+    note = statement([{"turnId": 0, "startMs": 150, "endMs": 4000,
+                       "transcript": f"{event} نهار سبعتاش نونبر ألفين وستة وعشرين."}])
+    assert [(f["kind"], f["value"]) for f in note.attributes["facts"]] == [
+        ("incident_date", "2026-11-17"), ("event_type", value)]
+    assert note.attributes["unclear_date_turn_ids"] == []
+
+
+@pytest.mark.parametrize("spoken,amounts,units", [
+    ("الدوفي فيه مليون وعشرين ريال", [], ["مليون", "ريال"]),
+    ("الدوفي فيه خمسين رْيَال", [], ["رْيَال"]),
+    ("الدوفي فيه مليون.", [], ["مليون"]),
+    ("الدوفي فيه مليون درهم.", [(100000000, "MAD")], []),
+    ("الدوفي فيه 1500 درهم والتصليح كان غادي يكلف مليون", [(150000, "MAD")], ["مليون"]),
+])
+def test_ambiguous_units_keep_words_without_a_guessed_conversion(spoken, amounts, units):
+    note = statement([{"turnId": 0, "startMs": 150, "endMs": 4000, "transcript": spoken}])
+    assert [(f["value"], f["currency"]) for f in note.attributes["facts"]] == amounts
+    expected = [{"turn_id": 0, "quote": unit} for unit in units]
+    assert note.attributes["ambiguous_amount_units"] == expected
+    assert note.attributes["turns"][0]["text"] == spoken
+    assert ("statement_amount_unit_ambiguous" in note.attributes["issues"]) == bool(units)
+
+
+@pytest.mark.parametrize("rate,day,source,spoken,conflict", [
+    (None, None, None, "ألف وخمسمية درهم", False),
+    ("10", None, "Synthetic QA rate", "ألف وخمسمية درهم", False),
+    (None, "2026-11-17", "Synthetic QA rate", "ألف وخمسمية درهم", False),
+    ("10", "2026-11-17", None, "ألف وخمسمية درهم", False),
+    ("0", "2026-11-17", "Synthetic QA rate", "ألف وخمسمية درهم", False),
+    ("10", "2026-02-31", "Synthetic QA rate", "ألف وخمسمية درهم", False),
+    ("10.0", "2026-11-17", "Synthetic QA rate", "ألف وخمسمية درهم", True),
+    ("10", "2026-11-17", "Synthetic QA rate", "18 500 درهم", False),
+])
+@pytest.mark.anyio
+async def test_mad_amount_compares_only_with_complete_valid_rate(client, monkeypatch, rate, day, source, spoken, conflict):
+    for key, value in (("MAD_PER_EUR", rate), ("RATE_DATE", day), ("RATE_SOURCE", source)):
+        if value is None:
+            monkeypatch.delenv(f"VERICLAIM_FX_{key}", raising=False)
+        else:
+            monkeypatch.setenv(f"VERICLAIM_FX_{key}", value)
+    stub_asr(monkeypatch, [{"turnId": 0, "startMs": 150, "endMs": 3000,
+                           "transcript": f"الدوفي هو {spoken}. وفاتورة أخرى فيها مليون ريال."}])
+    response = await client.post("/api/claims/upload", data={"claim_json": json.dumps({"fixture_id": "CLM-SYN-001"})},
+                                 files={"audio": ("note.wav", wav_bytes(seconds=4), "audio/wav")})
+    result = response.raise_for_status().json()
+    run_id = response.headers["X-Run-Id"]
+    saved = (await client.get(f"/api/claims/{run_id}")).raise_for_status().json()
+    decision = saved["decision"]
+    assert decision["route"] == ("human_review" if conflict else "automatic")
+    assert decision["eligible_amount_cents"] == (None if conflict else 155000)
+    assert decision["fraud_score"] == 0 and saved["verification"]["status"] == "verified"
+    audio_evidence = next(e["attributes"] for e in result["evidence_store"]["evidences"]
+                          if e["evidence_id"] == "ev-audio-statement")
+    assert audio_evidence["conflicts"] == (["statement_amount_conflict"] if conflict else [])
+    assert audio_evidence["issues"] == ["statement_amount_unit_ambiguous", "statement_currency_mismatch"]
+    assert set(audio_evidence["issues"]) <= set(result["evidence_store"]["consistency"]["issues"])
+    fact, = audio_evidence["facts"]
+    assert (fact["value"], fact["currency"], fact["quote"]) == (
+        1850000 if spoken.startswith("18") else 150000, "MAD", spoken)
+    if rate in {"10", "10.0"} and day == "2026-11-17" and source:
+        assert audio_evidence["exchange_rate"] == {"mad_per_eur": rate, "date": day, "source": source}
+    else:
+        assert "exchange_rate" not in audio_evidence
+
+
+UNCLEAR = [{"turnId": 2, "startMs": 1980, "endMs": 5660,
+            "transcript": "الحادث وقع اليوم صباحا وين ضرب 26 في الدار"},
+           {"turnId": 3, "startMs": 6380, "endMs": 12060,
+            "transcript": "صدمة طوموبيل وخرب الباب اليسر الدوفة هو والتامان وخمسون يورو"}]
+
+
+def test_unreadable_date_holds_payment_without_inventing_a_conflict_or_modifying_fraud():
+    note = statement(UNCLEAR)
+    assert note.attributes["unclear_date_turn_ids"] == [2]
+    assert note.attributes["conflicts"] == []
+    assert [f["kind"] for f in note.attributes["facts"]] == ["event_type"]
+    case = prepare_claim(ROOT / "data", "CLM-SYN-001", statement=note)
+    decision = case.result["decision"]
+    assert (decision["route"], decision["eligible_amount_cents"], decision["fraud_score"]) == ("human_review", None, 0)
+    assert decision["route_reasons"] == ["claimant_statement_date_unclear"]
+    assert {"C-03", "ev-audio-statement"} <= set(decision["citations"])
+    request = make_request("4" * 32, case.snapshot, case.contract_sha256, decision)
+    assert request["snapshot"]["statement_date_unclear"] is True
+    assert request["snapshot"]["statement_conflicts"] == []
+    assert verify_request(request)["status"] == "verified"
+    assert prepare_claim(ROOT / "data", "CLM-SYN-003", statement=note).result["decision"]["route"] == "fraud_review"
+
+
+@pytest.mark.parametrize("heard,expected", [
+    ("2026-11-09", "conflicts with the form date 2026-11-17"),
+    ("2026-11-17", "matches the form date 2026-11-17"), (None, "Date still unclear"),
+])
+@pytest.mark.anyio
+async def test_reviewer_can_annotate_only_the_flagged_turn(client, monkeypatch, heard, expected):
+    stub_asr(monkeypatch, UNCLEAR)
+    posted = await client.post("/api/claims/upload", data={"claim_json": json.dumps({"fixture_id": "CLM-SYN-001"})},
+                               files={"audio": ("note.wav", wav_bytes(seconds=13), "audio/wav")})
+    run_id = posted.raise_for_status().headers["X-Run-Id"]
+    detail = f"/api/claims/{run_id}"
+    before = (await client.get(detail)).json()
+    url = f"/api/reviews/{run_id}/voice-date"
+    check = {"expected_revision": 0, "turn_id": 2, "heard_date": heard}
+    assert (await client.post(url, json={**check, "turn_id": 3})).status_code == 422
+    assert (await client.post(url, json={**check, "heard_date": "2026-02-31"})).status_code == 422
+    assert (await client.post(url, json=check)).status_code == 200
+    assert (await client.post(url, json=check)).status_code == 409
+    after = (await client.get(detail)).json()
+    event, = after["review"]["events"]
+    assert event["actor"] == "local_reviewer" and event["action"] == "check_voice_date"
+    assert before["audio"]["attachment_id"] in event["reason"]
+    assert "1980–5660 ms" in event["reason"] and expected in event["reason"]
+    assert after["review"]["status"] == "pending" and after["review"]["revision"] == 1
+    assert all(after[k] == before[k] for k in ("decision", "verification", "evidence_store", "audio"))
 
 
 def test_offline_verifier_recomputes_the_statement_route():

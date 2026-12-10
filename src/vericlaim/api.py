@@ -29,6 +29,7 @@ from .contracts import (
     SavedClaimResponse,
     UploadClaimRequest,
     UploadedClaimResponse,
+    VoiceDateCheck,
 )
 from .documents import DocumentError, read_pdf_estimate
 from .fixtures import Claim
@@ -292,6 +293,31 @@ def review_action(run_id: str, request: ReviewActionRequest) -> SavedClaimRespon
 def draft_letter(run_id: str) -> DraftLetterResponse:
     saved = _get_run(run_id)
     return DraftLetterResponse(draft=render_draft(saved.decision.model_dump()))
+
+
+@app.post("/api/reviews/{run_id}/voice-date")
+def check_voice_date(run_id: str, check: VoiceDateCheck) -> SavedClaimResponse:
+    """Record a local reviewer's observation against a turn of the immutable saved run."""
+    saved = _get_run(run_id)
+    if saved.review is None:
+        raise HTTPException(404, detail={"code": "review_not_found"})
+    evidence = {item.evidence_id: item.attributes for item in saved.evidence_store.evidences}
+    statement = evidence.get("ev-audio-statement", {})
+    if saved.audio is None or check.turn_id not in statement.get("unclear_date_turn_ids", []):
+        raise HTTPException(422, detail={"code": "turn_not_flagged"})
+    turn = next(turn for turn in statement["turns"] if turn["turn_id"] == check.turn_id)
+    form_date = evidence["ev-form-incident"]["incident_date"]
+    if check.heard_date is None:
+        finding = "Date still unclear."
+    else:
+        comparison = "matches" if check.heard_date.isoformat() == form_date else "conflicts with"
+        finding = f"Heard {check.heard_date.isoformat()}, which {comparison} the form date {form_date}."
+    reason = f"{saved.audio.attachment_id}, turn {check.turn_id} ({turn['start_ms']}–{turn['end_ms']} ms). {finding}"
+    try:
+        result = store.record_voice_date_check(DB_PATH, run_id, check.expected_revision, reason)
+    except store.ReviewConflict:
+        raise HTTPException(409, detail={"code": "review_conflict"}) from None
+    return SavedClaimResponse.model_validate(result)
 
 
 @app.post("/api/reviews/{run_id}/estimate")

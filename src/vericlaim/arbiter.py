@@ -43,6 +43,7 @@ class Snapshot:
     profile: Literal["fixture", "native_pdf", "ocr_pdf"] = "fixture"
     # Claimant voice-note facts that contradict the form. They never change the fraud score.
     statement_conflicts: tuple[str, ...] = ()
+    statement_date_unclear: bool = False
 
     @property
     def score(self) -> float:
@@ -106,6 +107,11 @@ def decide(snapshot: Snapshot) -> dict:
         reason = "claimant_statement_conflict"
         supporting_ids.append("ev-audio-statement")
         explanation = "A reviewer must reconcile the claimant's voice note with the claim form before deciding."
+    elif snapshot.statement_date_unclear:
+        clause_ids = ("C-03",)
+        reason = "claimant_statement_date_unclear"
+        supporting_ids.append("ev-audio-statement")
+        explanation = "A reviewer must listen to the cited turn to check the incident date."
     elif event_type == "mechanical_failure":
         route, decision, coverage_assessment, risk = (
             "automatic", "not_covered", "not_covered", "low"

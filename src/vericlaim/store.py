@@ -194,3 +194,24 @@ def request_more_evidence(
         result = _read_run(connection, run_id)
         assert result is not None
         return result
+
+
+def record_voice_date_check(db_path: Path, run_id: str, expected_revision: int, reason: str) -> dict:
+    with _connection(db_path) as connection, connection:
+        connection.execute("BEGIN IMMEDIATE")
+        status = connection.execute(
+            """UPDATE reviews SET revision = revision + 1
+               WHERE run_id = ? AND revision = ?
+               AND NOT EXISTS (SELECT 1 FROM estimate_corrections WHERE predecessor = reviews.run_id)
+               RETURNING status""",
+            (run_id, expected_revision),
+        ).fetchone()
+        if status is None:
+            raise ReviewConflict(run_id)
+        connection.execute(
+            """INSERT INTO review_events
+               (event_id, run_id, action, actor, created_at, reason, previous_status, new_status, revision)
+               VALUES (?, ?, 'check_voice_date', 'local_reviewer', ?, ?, ?, ?, ?)""",
+            (uuid4().hex, run_id, _utc_now(), reason, status["status"], status["status"], expected_revision + 1),
+        )
+        return _read_run(connection, run_id)

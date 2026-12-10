@@ -55,19 +55,20 @@ fraud review. Either conflict alone requires human review. When fraud review doe
 and statement_conflicts is not empty, the claimant's voice note contradicts the form: route to
 human review with an undetermined decision and select the statement group. A mechanical-only
 loss is excluded.
+An unresolved statement_date_unclear requires human review under C-03 and the statement evidence group.
 For automatic collision coverage, check the policy's collision line and date bounds, and deduct
 the policy deductible from the verified total, with a zero minimum. eligible_amount_cents is
 null for every outcome except covered with the automatic route; never use 0 to mean no payout.
 
 Select evidence_groups: incident for the reported event, policy when supplied, repair_packet
 when relying on an estimate, declared_amount only for a material amount contradiction,
-statement only for a voice-note contradiction.
+statement for a voice-note contradiction or an unclear incident date.
 For applicable repair scope copy each matching images[].evidence_id to image_evidence_ids.
 For mechanical exclusion omit unrelated repair and image findings."""
 
 CLAUSE_INSTRUCTIONS = """Choose the clauses that determine this outcome. For an accepted covered
 collision select C-01 and C-05. For a mechanical exclusion select C-02 alone. For missing or
-uncertain repair evidence, one ordinary reconciliation conflict or a voice-note contradiction
+uncertain repair evidence, one ordinary reconciliation conflict, an unclear statement date or a voice-note contradiction
 select C-03 alone. For the
 two material packet contradictions select C-01 and C-04. For inactive collision coverage select
 C-01 alone. An available clause is applicable only when its condition is met. Clauses other

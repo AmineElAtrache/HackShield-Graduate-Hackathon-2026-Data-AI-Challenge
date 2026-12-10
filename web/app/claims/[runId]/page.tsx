@@ -4,7 +4,7 @@ import { formatPayout, formatTime, retrievalMethodLabels, routeLabels, words, ty
 import { BackendError, readApi } from "../../../lib/server-api";
 import PhotoEvidence from "./photo-evidence";
 import ReviewForm from "./review-form";
-import VoiceNote, { type StatementFact, type StatementTurn } from "./voice-note";
+import VoiceNote, { type AmbiguousAmountUnit, type ExchangeRate, type StatementFact, type StatementTurn } from "./voice-note";
 
 export const metadata = { title: "Claim detail" };
 
@@ -34,6 +34,7 @@ export default async function ClaimPage({ params }: { params: Promise<{ runId: s
 
   const { decision, evidence_store: store, document, photo, review, semantic_assessment: assessment, retrieval } = run;
   const statement = store.evidences.find((item) => item.evidence_id === "ev-audio-statement");
+  const formDate = store.evidences.find((item) => item.evidence_id === "ev-form-incident")?.attributes.incident_date;
   const evidenceIds = new Map<string, string>();
   for (const item of store.evidences) {
     evidenceIds.set(item.evidence_id, item.evidence_id);
@@ -146,6 +147,12 @@ export default async function ClaimPage({ params }: { params: Promise<{ runId: s
               turns={statement.attributes.turns as StatementTurn[]}
               facts={statement.attributes.facts as StatementFact[]}
               conflicts={statement.attributes.conflicts as string[]}
+              unclearDates={(statement.attributes.unclear_date_turn_ids as number[] | undefined) ?? []}
+              exchangeRate={statement.attributes.exchange_rate as ExchangeRate | undefined}
+              ambiguousAmounts={(statement.attributes.ambiguous_amount_units as AmbiguousAmountUnit[] | undefined) ?? []}
+              runId={runId}
+              revision={review && review.status !== "superseded" ? review.revision : null}
+              formDate={typeof formDate === "string" ? formDate : null}
             />
           ) : null}
           {assessment ? (

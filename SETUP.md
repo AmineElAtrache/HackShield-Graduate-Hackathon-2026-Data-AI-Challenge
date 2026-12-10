@@ -253,6 +253,10 @@ curl.exe -s -F "claim_json=<demo/audio/claim-syn-001.json" -F "audio=@demo/audio
 
 The RTX rehearsal matched the expected route and conflict on 4 of 4 French notes and 1 of 2 Darija notes. On the Darija date-conflict recording, Muse returned three turns without a usable date. The saved decision approved €1,550 automatically. Preserve this recording when testing a fix. [Saved transcripts and decisions](results/hybrid-voice-notes.json)
 
+The voice-note panel displays each recognized amount in its spoken currency. Dirham amounts get the informational issue `statement_currency_mismatch` on a euro claim. To compare those amounts, configure all three settings in the API process: `VERICLAIM_FX_MAD_PER_EUR` (positive MAD per EUR), `VERICLAIM_FX_RATE_DATE` (YYYY-MM-DD) and `VERICLAIM_FX_RATE_SOURCE`. The app records the supplied rate, date and source in the evidence and applies the existing euro conflict thresholds. Rial and a standalone `مليون` remain quoted speech with the issue `statement_amount_unit_ambiguous`.
+
+When the transcript describes an incident date in Darija but the extractor cannot read it, the reviewer can play the flagged turn and record the date they heard or mark it unclear. The observation appears in the review history. A date check by itself still leaves the case with the reviewer.
+
 The four French files use synthetic Windows speech. Regenerate them with `demo/audio/generate_tts.ps1`. The two Darija files use local Piper speech from the same manifest. With the [Darija voice and runtime](demo/darija/README.md#regenerate-locally) installed, run `python demo/darija/generate.py <model.onnx> demo/audio --voice-notes`. All six fixtures contain synthetic speech. Open each saved run, play each turn from the voice-note panel, and check the cited date, amount and route against the script.
 
 ## Record live results after the merge

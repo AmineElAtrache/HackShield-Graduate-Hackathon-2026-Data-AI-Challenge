@@ -1,5 +1,6 @@
 """HTTP contracts for the synthetic fixture API."""
 
+from datetime import date
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, StringConstraints
@@ -167,13 +168,21 @@ class ReviewActionRequest(BaseModel):
 
 class ReviewEventResponse(BaseModel):
     event_id: str
-    action: Literal["request_more_evidence", "replace_estimate"]
+    action: Literal["request_more_evidence", "replace_estimate", "check_voice_date"]
     actor: Literal["local_reviewer"]
     reason: str
     created_at: str
     previous_status: ReviewStatus
     new_status: ReviewStatus
     revision: int
+
+
+class VoiceDateCheck(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    expected_revision: Annotated[int, Field(strict=True, ge=0)]
+    turn_id: Annotated[int, Field(strict=True, ge=0)]
+    heard_date: date | None  # null records that the reviewer could not hear a date.
 
 
 class ReviewStateResponse(BaseModel):
