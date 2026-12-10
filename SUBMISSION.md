@@ -42,3 +42,5 @@ Muse Wonder 1.0 et Muse Voice Transcribe sont des services hébergés. Les tests
 
 
 Le parcours technique effectué en solo a validé **8/8 contrôles** dans Edge. La répétition à deux reste à consigner. Sur la page de benchmark, les 50 clauses constituent la référence exhaustive. En cas d'échec de la recherche sur un dossier, le profil hybride lit les cinq clauses de base. [Résultats de la répétition technique](results/hybrid-demo-check.json)
+
+L'audit sur un export propre a reproduit les **4/4 dossiers organisateur**, les **3/3 cas dégradés** et les **45/45 références résolues**. Il détaille les preuves disponibles pour chaque critère public et les contrôles encore ouverts avant la remise. [Audit de livraison](results/RELEASE_AUDIT.md)
