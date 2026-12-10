@@ -1,6 +1,5 @@
 # Generate the synthetic French voice notes with the Windows fr-FR voice (mono, 16-bit PCM, 24 kHz).
-# Entries with "source": "record" must be recorded by a person and converted with:
-#   ffmpeg -i note.m4a -ac 1 -ar 24000 -c:a pcm_s16le -map_metadata -1 note.wav
+# The two Darija notes use the separate Piper generator documented in SETUP.md.
 Add-Type -AssemblyName System.Speech
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $format = New-Object System.Speech.AudioFormat.SpeechAudioFormatInfo(24000, [System.Speech.AudioFormat.AudioBitsPerSample]::Sixteen, [System.Speech.AudioFormat.AudioChannel]::Mono)

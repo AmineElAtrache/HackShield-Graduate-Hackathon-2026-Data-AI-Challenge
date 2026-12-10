@@ -1,4 +1,4 @@
-"""Generate the eight VeriClaim speech fixtures with a local Piper voice."""
+"""Generate VeriClaim's synthetic Darija fixtures with a local Piper voice."""
 
 import argparse
 import json
@@ -23,14 +23,20 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("model", type=Path, help="Local Darija ONNX model, beside its .onnx.json")
     parser.add_argument("output", type=Path, help="Directory for generated WAV files")
+    parser.add_argument("--voice-notes", action="store_true", help="Read the two ar-MA intake scripts in demo/audio")
     args = parser.parse_args()
-    samples = json.loads(Path(__file__).with_name("transcripts.json").read_text(encoding="utf-8"))
+    if args.voice_notes:
+        manifest = Path(__file__).resolve().parents[1] / "audio" / "scripts.json"
+        samples = [s for s in json.loads(manifest.read_text(encoding="utf-8")) if s["language"] == "ar-MA"]
+    else:
+        manifest = Path(__file__).with_name("transcripts.json")
+        samples = json.loads(manifest.read_text(encoding="utf-8"))["samples"]
     voice = PiperVoice.load(args.model)
     # The transcripts supply dialect vowels directly.
     voice.use_tashkeel = False
     settings = SynthesisConfig(volume=0.90)
     args.output.mkdir(parents=True, exist_ok=True)
-    for sample in samples["samples"]:
+    for sample in samples:
         with wave.open(str(args.output / sample["file"]), "wb") as wav:
             wav.setparams((1, 2, WAV_RATE, 0, "NONE", "not compressed"))
             for index, chunk in enumerate(voice.synthesize(sample["text"], syn_config=settings)):

@@ -39,7 +39,7 @@
     "file": "vn-001-consistent-ar.wav",
     "claim_id": "CLM-SYN-001",
     "language": "ar-MA",
-    "source": "record",
+    "source": "piper-tts",
     "text": "السلام عليكم. وقع لي حادث يوم 17 نونبر 2026 فاش كنت كنركن الطوموبيل. صدمات طوموبيل أخرى الباب اليسر. الدوفي ديال الكراج هو 1850 يورو.",
     "expected_conflicts": [],
     "expected_route": "automatic"
@@ -48,7 +48,7 @@
     "file": "vn-001-date-conflict-ar.wav",
     "claim_id": "CLM-SYN-001",
     "language": "ar-MA",
-    "source": "record",
+    "source": "piper-tts",
     "text": "السلام عليكم. الحادث وقع يوم 9 نونبر 2026 فالباركينغ. صدمات طوموبيل أخرى الباب اليسر. الدوفي هو 1850 يورو.",
     "expected_conflicts": ["statement_date_conflict"],
     "expected_route": "human_review"
