@@ -1,0 +1,85 @@
+{
+  "source_revision_at_start": "4020bd3",
+  "command": "python -m src.vericlaim.compare_profiles --assisted http://127.0.0.1:8001 --hosted http://127.0.0.1:8002 --output <report> [--labels <frozen-matrix-labels>]",
+  "setup": "Separate loopback APIs and run stores. All used process-mode proposers and the same process-mode verifier. The hosted profile used hybrid retrieval and received only synthetic inputs.",
+  "latency": "Elapsed time from posting the claim to reading the saved decision, in milliseconds. p50 and p95 use nearest rank.",
+  "cost": "Estimated provider fees from saved calls. A null total means at least one call lacks a price. Local compute and electricity are excluded.",
+  "cohorts": {
+    "public": {
+      "label_source": "public_organizer",
+      "labels_sha256": "b451e8c1b86b693dc22f575112afd50f69a628f40186ce5efefc0c5d266b11f6",
+      "raw_report_sha256": "d21cbd19de62a7abe70cc20bdc7d678a665bcfb1a4f2ec64a408ff7d376ac204",
+      "cases_per_arm": 4,
+      "arms": {
+        "baseline": {
+          "attempted": 4,
+          "completed": 4,
+          "decision_route_and_payout_matched": 4,
+          "automatic": 2,
+          "unsafe_automatic": 0,
+          "proposals_attempted_cases": 0,
+          "proposals_verified_cases": 0,
+          "provider_call_counts": {},
+          "stage_counts": {},
+          "p50_ms": 128.873,
+          "p95_ms": 133.268,
+          "estimated_provider_cost_usd": 0,
+          "calls_with_cost": 0,
+          "total_model_calls": 0,
+          "input_tokens_recorded": 0,
+          "output_tokens_recorded": 0
+        },
+        "assisted": {
+          "attempted": 4,
+          "completed": 4,
+          "decision_route_and_payout_matched": 4,
+          "automatic": 2,
+          "unsafe_automatic": 0,
+          "proposals_attempted_cases": 4,
+          "proposals_verified_cases": 1,
+          "provider_call_counts": {
+            "ollama:ok": 8
+          },
+          "stage_counts": {
+            "proposal:verified": 1,
+            "contract:grounded": 2,
+            "proposal:verification_rejected": 3,
+            "contract:grounding_rejected": 2
+          },
+          "p50_ms": 4560.264,
+          "p95_ms": 11105.915,
+          "estimated_provider_cost_usd": 0.0,
+          "calls_with_cost": 8,
+          "total_model_calls": 8,
+          "input_tokens_recorded": 6494,
+          "output_tokens_recorded": 626
+        },
+        "hosted": {
+          "attempted": 4,
+          "completed": 4,
+          "decision_route_and_payout_matched": 4,
+          "automatic": 2,
+          "unsafe_automatic": 0,
+          "proposals_attempted_cases": 4,
+          "proposals_verified_cases": 4,
+          "provider_call_counts": {
+            "meta:ok": 8
+          },
+          "stage_counts": {
+            "retrieval:retrieval_miss": 3,
+            "proposal:verified": 4,
+            "contract:grounded": 4,
+            "retrieval:retrieved": 1
+          },
+          "p50_ms": 8964.627,
+          "p95_ms": 22228.207,
+          "estimated_provider_cost_usd": null,
+          "calls_with_cost": 0,
+          "total_model_calls": 8,
+          "input_tokens_recorded": 7748,
+          "output_tokens_recorded": 7477
+        }
+      }
+    }
+  }
+}
