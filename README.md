@@ -30,7 +30,7 @@ Open the [reviewer interface](http://127.0.0.1:3000) or [API docs](http://127.0.
 3. Run `CLM-SYN-003` to inspect the material estimate date and amount conflicts. The fraud-review trigger fires at a displayed index of 0.60 and holds payout.
 4. Open a saved case to trace the decision back to the clauses and source evidence. The reviewer can request a replacement or clarification and inspect the subsequent evidence snapshot.
 
-[Main demonstration (7:21, English captions)](submission/VeriClaim-Demo.mp4) · [Saved decision](demo/accepted-case.json) · [Presenter notes](results/DEMO.md)
+[Main demonstration (7:21)](submission/VeriClaim-Demo.mp4) · [English captions](submission/VeriClaim-Demo.en.srt) · [Short demonstration (2:50)](submission/VeriClaim-Demo-Short.mp4) · [Darija voice test](demo/darija/README.md) · [Saved decision](demo/accepted-case.json) · [Presenter notes](results/DEMO.md)
 
 ## Supplied cases and tests
 
