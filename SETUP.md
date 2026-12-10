@@ -51,7 +51,7 @@ The additional semantic-estimate case confirms the safe review fallback when the
 
 ## Run the integrated vision adapter
 
-The application and adapter are together on `mounim-mvp-integration`. The [GPU guide](eval/vision/README.md) lists the model setup and capture commands. The [workstation rehearsal](eval/vision/B4_B5.md) checks the API, browser and saved results.
+The application and adapter are together on `BRANCH_Innovators`. The [GPU guide](eval/vision/README.md) lists the model setup and capture commands. The [workstation rehearsal](eval/vision/B4_B5.md) checks the API, browser and saved results.
 
 Run the CPU replay first. Then run YOLO on one permitted synthetic vehicle photo, map its candidate regions back to the EXIF-oriented original, and pass the full image and targeted crops to Qwen-VL. Export one `VisionResult` v1 JSON alongside the exact image used to create it. Link each targeted observation to its detector `region_index`. Use original image dimensions and normalized `[x_min, y_min, x_max, y_max]` coordinates.
 
@@ -164,6 +164,90 @@ To reproduce the published 40-case diagnostic, run `python eval/claims/scenario_
 ```
 
 Use `null` for the expected amount when the decision has no payout. The runner sends each fixture ID to both APIs and keeps the expected labels local. The report includes both profiles, saved decision receipts, stage counts, errors, and latency through the saved-run readback. Use the stage counts to distinguish verified model outputs from fallbacks. The citation metrics measure ID resolution and whether expected clauses appear. Review the semantic support of citations separately. The default report is `data/raw/profile-comparison.json`.
+
+## Full hybrid profile
+
+This profile adds three integrations. The deterministic engine and the offline verifier still decide every claim.
+
+- **Hosted reasoning.** Muse Wonder 1.0 runs the contract and proposal stages. Local Qwen3.5-4B keeps document extraction and is the fallback on a hosted timeout, outage or exhausted call budget.
+- **Clause retrieval.** BM25, multilingual E5-small and reciprocal rank fusion pick the policy excerpts the model reads. If retrieval misses a starter clause the engine cites, the model reads the five starter clauses instead.
+- **Voice notes.** Muse Voice Transcribe turns a WAV voice note into timestamped claimant statements. A date, amount or event that contradicts the claim form sends the claim to human review. The payout and fraud score do not change.
+
+Send synthetic claims and synthetic recordings only. Keep `META_API_KEY` in the shell or in a gitignored `.env` file, never in a tracked file.
+
+### Install and start
+
+```powershell
+uv sync --locked --group models --group retrieval
+npm.cmd --prefix web ci
+```
+
+Start Ollama with `qwen3.5:4b` as in [Enable the text model](#enable-the-text-model). In the API terminal, set the hybrid profile and start the API.
+
+```powershell
+$env:META_API_KEY = "<your Muse key>"
+$env:VERICLAIM_MODEL_MODE = "hosted"
+$env:VERICLAIM_ALLOW_HOSTED = "1"
+$env:VERICLAIM_HOSTED_PROVIDER = "meta"
+$env:VERICLAIM_HOSTED_REASONING_EFFORT = "high"
+$env:VERICLAIM_HOSTED_MAX_CALLS = "200"
+$env:VERICLAIM_SEMANTIC_ASSESSMENT = "1"
+$env:VERICLAIM_RETRIEVAL = "hybrid"
+$env:VERICLAIM_ALLOW_HOSTED_AUDIO = "1"
+$env:VERICLAIM_RUNTIME_DIR = "$PWD/data/raw/evaluation-hosted"
+uv run --locked --group models --group retrieval uvicorn src.vericlaim.api:app --host 127.0.0.1 --port 8002
+```
+
+The first retrieval call downloads E5-small (about 470 MB) into the Hugging Face cache. It then caches the clause index under `data/raw/retrieval-cache`. Point the UI at this API with `$env:VERICLAIM_API_URL = "http://127.0.0.1:8002"` before `npm.cmd --prefix web run dev`.
+
+For the isolated proposer, also set `$env:VERICLAIM_PROPOSER_MODE = "container"` and `$env:VERICLAIM_VERIFIER_MODE = "container"`. Rebuild both images, because the verifier projection and the proposer files changed. Start the relay with the hosted provider. The relay is the only container that receives the key, and it forwards only a validated proposal request to `api.meta.ai`. The proposer keeps `network_mode: none`. In container mode a hosted failure does not fall back to Qwen; the deterministic decision stands.
+
+```powershell
+docker compose -f compose.verifier.yaml build verifier
+docker compose -f compose.proposer.yaml build proposer
+$env:VERICLAIM_RELAY_PROVIDER = "meta"
+docker compose -f compose.proposer.yaml up -d --no-build --force-recreate model-relay
+```
+
+### Tests for Mounim
+
+Run these from the repository root. The Python suite stubs every provider and makes no network call. Clear the hosted variables in the test terminal first, because API tests honour `VERICLAIM_MODEL_MODE`.
+
+```powershell
+Get-ChildItem Env:VERICLAIM_* | Remove-Item; Remove-Item Env:META_API_KEY -ErrorAction SilentlyContinue
+uv run --locked --group models --group retrieval pytest
+npm.cmd --prefix web run typecheck
+npm.cmd --prefix web run build
+```
+
+Compare the three profiles on the same claims. Start the deterministic API on port 8000 and the local assisted API on port 8001 as described above, and the hybrid API on port 8002. Then run:
+
+```powershell
+uv run --locked python -m src.vericlaim.compare_profiles --assisted http://127.0.0.1:8001 --hosted http://127.0.0.1:8002 --output data/raw/profile-comparison-hybrid.json
+```
+
+Add `--labels data/raw/scenario-matrix/challenge-labels.json` and the matching `VERICLAIM_DATA_ROOT` in all three API terminals for the 40-case matrix. The report adds `provider_call_counts`, which show how many calls Muse answered (`meta:ok`) and how many fell back to Qwen (`ollama:*`).
+
+Score clause retrieval. It writes `results/retrieval.json`, which the benchmark page reads.
+
+```powershell
+uv run --locked --group retrieval python -m src.vericlaim.retrieval_eval
+```
+
+Upload the synthetic voice notes in `demo/audio` with claim `CLM-SYN-001`, in the UI or with this request:
+
+```powershell
+curl.exe -s -F "claim_json=<demo/audio/claim-syn-001.json" -F "audio=@demo/audio/vn-001-date-conflict-fr.wav;type=audio/wav" http://127.0.0.1:8002/api/claims/upload
+```
+
+| File | Expected route | Expected conflict |
+| --- | --- | --- |
+| `vn-001-consistent-fr.wav` | automatic | none |
+| `vn-001-date-conflict-fr.wav` | human review | statement date conflict |
+| `vn-001-amount-conflict-fr.wav` | human review | statement amount conflict |
+| `vn-001-no-collision-fr.wav` | human review | statement event conflict |
+
+The French files are synthetic Windows text-to-speech, regenerated by `demo/audio/generate_tts.ps1`. The two Arabic scripts in `demo/audio/scripts.json` must be recorded by a person and converted with `ffmpeg -i note.m4a -ac 1 -ar 24000 -c:a pcm_s16le -map_metadata -1 note.wav`. Open each saved run, play each turn from the voice-note panel, and check the cited facts and the route.
 
 ## Record live results after the merge
 

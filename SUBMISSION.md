@@ -1,6 +1,6 @@
 # VeriClaim · dossier de livraison
 
-Le prototype évalue un sinistre automobile à partir d'une déclaration, d'un devis et d'une photo. Il conserve les preuves, les clauses, le montant proposé et le résultat de la vérification. La branche testée est `mounim-mvp-integration`. La remise officielle reste à effectuer.
+Le prototype évalue un sinistre automobile à partir d'une déclaration, d'un devis et d'une photo. Il conserve les preuves, les clauses, le montant proposé et le résultat de la vérification. La branche d'intégration est `BRANCH_Innovators`. La remise officielle reste à effectuer.
 
 ## Démonstration sur un autre ordinateur
 
