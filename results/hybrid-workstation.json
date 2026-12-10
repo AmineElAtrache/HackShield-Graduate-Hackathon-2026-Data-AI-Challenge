@@ -25,7 +25,7 @@
     "production_build_exit_code": 0
   },
   "task_2": {
-    "status": "local_passed_hosted_pending",
+    "status": "passed",
     "initial_attempt": {
       "status": "failed_at_proposer_build",
       "verifier_build": {
@@ -100,8 +100,57 @@
         ]
       },
       "muse": {
-        "status": "awaiting_local_credential",
-        "rehearsal_attempted": false
+        "tested_revision": "4a9d701841ba96ccf96d412142eb8a3cabd1915a",
+        "command": "python -m src.vericlaim.vision_smoke --api <local-rehearsal-url> --semantic verified --output-dir data/raw/hybrid-validation/task2-meta",
+        "model": "muse-wonder-1.0",
+        "provider": "meta",
+        "proposer_isolation": "container",
+        "verifier_isolation": "container",
+        "input": "synthetic replay only",
+        "rehearsal_exit_code": 0,
+        "cases_passed": 3,
+        "cases_total": 3,
+        "proposals_verified": 2,
+        "proposals_attempted": 3,
+        "provider_call_counts": {
+          "meta:ok": 6,
+          "ollama:ok": 1
+        },
+        "retrieval_stage_counts": {
+          "retrieval_miss": 3
+        },
+        "cases": [
+          {
+            "case": "replay",
+            "run_id": "9be76c6a42864b2f850aa5e09b5adcfe",
+            "route": "automatic",
+            "eligible_amount_cents": 155000,
+            "checks_passed": 6,
+            "checks_total": 6,
+            "container_proposal_verified": true,
+            "proposal_rejection_reason": null
+          },
+          {
+            "case": "low_quality",
+            "run_id": "da82aedcc6b942379452550ef4398afa",
+            "route": "human_review",
+            "eligible_amount_cents": null,
+            "checks_passed": 6,
+            "checks_total": 6,
+            "container_proposal_verified": false,
+            "proposal_rejection_reason": "invalid_citations"
+          },
+          {
+            "case": "semantic_verified",
+            "run_id": "d28c23a5ce1a41758883b2f459948b5f",
+            "route": "automatic",
+            "eligible_amount_cents": 155000,
+            "checks_passed": 9,
+            "checks_total": 9,
+            "container_proposal_verified": true,
+            "proposal_rejection_reason": null
+          }
+        ]
       }
     }
   }
