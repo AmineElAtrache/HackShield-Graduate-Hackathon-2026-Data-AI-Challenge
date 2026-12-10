@@ -274,6 +274,65 @@ UNCLEAR = [{"turnId": 2, "startMs": 1980, "endMs": 5660,
             "transcript": "صدمة طوموبيل وخرب الباب اليسر الدوفة هو والتامان وخمسون يورو"}]
 
 
+@pytest.mark.parametrize("full_date,window_date,full_amount,expected,flagged", [
+    ("9", "تسعة", None, ["statement_date_conflict"], []),
+    ("9", "19", None, [], [2]),
+    ("9", "تسعة", "50", ["statement_date_conflict", "statement_amount_conflict"], []),
+    ("17", "سبعة عشر", "1850", [], []),
+])
+@pytest.mark.anyio
+async def test_arabic_retry_uses_the_same_recording_and_confirms_cited_facts(
+    client, monkeypatch, full_date, window_date, full_amount, expected, flagged,
+):
+    primary = {"turnId": 2, "startMs": 1980, "endMs": 10000,
+               "transcript": "الحادث وقع اليوم فالباركينغ. الدوفي خمسون يورو"}
+    full_text = f"الحادث وقع يوم {full_date} نونبر 2026"
+    if full_amount:
+        full_text += f". الدوفي {full_amount} يورو"
+    full = {"turnId": 0, "startMs": 1980, "endMs": 10000, "transcript": full_text}
+    excerpt = {"turnId": 0, "startMs": 200, "endMs": 5100,
+               "transcript": f"الحادث وقع يوم {window_date} نونبر ألفين وستة وعشرين"}
+    original = wav_bytes(seconds=13)
+    calls = []
+
+    def fake(**options):
+        readings = [primary, full, excerpt]
+        reading = readings[len(calls)]
+        calls.append(options)
+        return {"turns": [reading]}
+
+    monkeypatch.setenv("VERICLAIM_ALLOW_HOSTED_AUDIO", "1")
+    monkeypatch.setenv("META_API_KEY", "test-only-value")
+    monkeypatch.setattr(audio, "_asr_post", fake)
+    response = await client.post("/api/claims/upload", data={"claim_json": json.dumps({"fixture_id": "CLM-SYN-001"})},
+                                 files={"audio": ("note.wav", original, "audio/wav")})
+    result = response.raise_for_status().json()
+    run_id = response.headers["X-Run-Id"]
+    saved = (await client.get(f"/api/claims/{run_id}")).raise_for_status().json()
+    attributes = next(e["attributes"] for e in result["evidence_store"]["evidences"]
+                      if e["evidence_id"] == "ev-audio-statement")
+    assert attributes["conflicts"] == expected
+    assert attributes["unclear_date_turn_ids"] == flagged
+    held = bool(expected or flagged)
+    assert saved["decision"]["route"] == ("human_review" if held else "automatic")
+    assert saved["decision"]["eligible_amount_cents"] == (None if held else 155000)
+    assert saved["decision"]["fraud_score"] == 0
+    assert saved["verification"]["status"] == "verified"
+    assert [call["request"]["languageBias"] for call in calls] == [["French", "Arabic"], ["Arabic"], ["Arabic"]]
+    assert calls[0]["content"] == calls[1]["content"] == original
+    assert audio.validate_wav(calls[2]["content"]).duration_ms == audio.DATE_WINDOW_MS
+    assert all("17" not in call["request"]["keywords"] and "9" not in call["request"]["keywords"] for call in calls)
+    amount, = [f for f in attributes["facts"] if f["kind"] == "amount_cents"]
+    assert amount["value"] == 5000 and amount["corroborated"] == (full_amount == "50")
+    if not flagged:
+        date_fact, = [f for f in attributes["facts"] if f["kind"] == "incident_date"]
+        turn = next(turn for turn in attributes["turns"] if turn["turn_id"] == date_fact["turn_id"])
+        assert date_fact["quote"] in turn["text"] and date_fact["corroborated"] is True
+        assert turn["start_ms"] == 1780 and turn["end_ms"] == 6680
+    clip = await client.get(f"/api/claims/{run_id}/attachments/{saved['audio']['attachment_id']}")
+    assert clip.content == original
+
+
 def test_unreadable_date_holds_payment_without_inventing_a_conflict_or_modifying_fraud():
     note = statement(UNCLEAR)
     assert note.attributes["unclear_date_turn_ids"] == [2]

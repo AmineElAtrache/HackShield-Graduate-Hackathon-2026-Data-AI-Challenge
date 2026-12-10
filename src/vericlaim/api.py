@@ -14,7 +14,7 @@ from starlette.datastructures import UploadFile
 
 from . import intake, retrieval, store
 from .arbiter import Evidence
-from .audio import MAX_AUDIO_BYTES, statement_evidence, transcribe
+from .audio import MAX_AUDIO_BYTES, recheck_arabic_statement, statement_evidence, transcribe
 from .contracts import (
     EstimateCorrection,
     DraftLetterResponse,
@@ -431,9 +431,13 @@ def _evaluate_upload(
             stored_paths.append(path)
             transcript = transcribe(content)
             model_stages["voice_note"] = transcript.status
+            recheck = recheck_arabic_statement(
+                content, transcript, claim.incident_date, claim.declared_amount_cents, claim.incident_type,
+            )
             statement = statement_evidence(
                 transcript, audio.attachment_id, incident_date=claim.incident_date,
                 declared_amount_cents=claim.declared_amount_cents, incident_type=claim.incident_type,
+                arabic_recheck=recheck,
             )
 
         if parent:

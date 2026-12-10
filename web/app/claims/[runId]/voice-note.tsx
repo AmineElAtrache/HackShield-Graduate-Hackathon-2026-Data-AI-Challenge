@@ -15,6 +15,7 @@ export interface StatementFact {
   kind: "incident_date" | "amount_cents" | "event_type";
   value: string | number;
   currency?: "EUR" | "MAD";
+  corroborated?: boolean;
   turn_id: number;
   quote: string;
 }
@@ -36,7 +37,10 @@ function seconds(ms: number): string {
 }
 
 function factLabel(fact: StatementFact): string {
-  if (fact.kind === "amount_cents") return `amount ${fact.currency ?? "EUR"} ${(Number(fact.value) / 100).toFixed(2)}`;
+  if (fact.kind === "amount_cents") {
+    const amount = `amount ${fact.currency ?? "EUR"} ${(Number(fact.value) / 100).toFixed(2)}`;
+    return fact.corroborated === false ? `${amount} (unconfirmed)` : amount;
+  }
   return `${words(fact.kind)} ${words(String(fact.value))}`;
 }
 

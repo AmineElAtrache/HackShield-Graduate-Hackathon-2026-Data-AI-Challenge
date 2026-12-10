@@ -7,6 +7,7 @@ import json
 import os
 import re
 import wave
+from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from fractions import Fraction
@@ -76,6 +77,14 @@ class StatementFact(BaseModel):
     currency: Literal["EUR", "MAD"] | None = None
     turn_id: int
     quote: str
+    corroborated: bool | None = None
+
+
+@dataclass(frozen=True)
+class ArabicRecheck:
+    turn_id: int
+    full: Transcript
+    window: Transcript
 
 
 class ExchangeRate(BaseModel):
@@ -152,9 +161,13 @@ def _asr_post(*, content: bytes, request: dict, api_key: str, timeout: float) ->
 def transcribe(content: bytes) -> Transcript:
     if not hosted_audio_allowed():
         return Transcript(status="asr_not_authorized", model=ASR_MODEL)
+    return _transcribe_pass(content, ["French", "Arabic"], ASR_KEYWORDS)
+
+
+def _transcribe_pass(content: bytes, languages: list[str], keywords: list[str]) -> Transcript:
     request = {
         "model": ASR_MODEL, "audioEncoding": "WAV", "mode": "ENDPOINTING",
-        "languageBias": ["French", "Arabic"], "keywords": ASR_KEYWORDS,
+        "languageBias": languages, "keywords": keywords,
     }
     try:
         body = _asr_post(content=content, request=request, api_key=os.environ["META_API_KEY"],
@@ -191,8 +204,13 @@ MONTHS = {
     "نونبر": 11, "نوفمبر": 11, "دجنبر": 12, "ديسمبر": 12,
 }
 MONTH_PATTERN = "|".join(sorted(map(re.escape, MONTHS), key=len, reverse=True))
+ARABIC_MONTHS = [month for month in MONTHS if "\u0600" <= month[0] <= "\u06ff"]
+ARABIC_TEXT = re.compile(r"[\u0621-\u064a]")
 ARABIC_DATE_CUE = re.compile(r"(?<!\w)(?:اليوم|يوم|نهار|البارح|البارحة|أمس|امس|تاريخ|" +
-                             "|".join(month for month in MONTHS if "\u0600" <= month[0] <= "\u06ff") + r")(?!\w)")
+                             "|".join(ARABIC_MONTHS) + r")(?!\w)")
+ARABIC_DATE_HINTS = ["الحادث", "الكسيدة", "تاريخ الحادث", *ARABIC_MONTHS]
+DATE_WINDOW_MS = 5_200
+DATE_WINDOW_PADDING_MS = 400
 DATE_PATTERNS = (
     re.compile(r"\b(?P<y>20\d{2})-(?P<m>\d{1,2})-(?P<d>\d{1,2})\b"),
     re.compile(r"\b(?P<d>\d{1,2})[/.](?P<m>\d{1,2})[/.](?P<y>20\d{2})\b"),
@@ -327,6 +345,89 @@ def statement_facts(turns: list[Turn]) -> list[StatementFact]:
     return _extract_statement(turns)[0]
 
 
+def _date_window(content: bytes, turn: Turn) -> tuple[bytes, int, int]:
+    """Take a bounded excerpt and keep its position on the original timeline."""
+    with wave.open(io.BytesIO(content), "rb") as source:
+        rate = source.getframerate()
+        start_ms = max(0, turn.start_ms - DATE_WINDOW_PADDING_MS)
+        end_ms = min(turn.end_ms + DATE_WINDOW_PADDING_MS, start_ms + DATE_WINDOW_MS)
+        start_frame = min(source.getnframes(), start_ms * rate // 1000)
+        end_frame = min(source.getnframes(), end_ms * rate // 1000)
+        source.setpos(start_frame)
+        frames = source.readframes(max(0, end_frame - start_frame))
+    result = io.BytesIO()
+    with wave.open(result, "wb") as target:
+        target.setparams((1, 2, rate, 0, "NONE", "not compressed"))
+        target.writeframes(frames)
+    return result.getvalue(), start_frame * 1000 // rate, (end_frame - start_frame) * 1000 // rate
+
+
+def recheck_arabic_statement(
+    content: bytes, transcript: Transcript, incident_date: date, declared_amount_cents: int, incident_type: str,
+) -> ArabicRecheck | None:
+    """Check doubtful dates with the same provider and audio, without claim values in the request."""
+    if transcript.status != "transcribed" or not hosted_audio_allowed():
+        return None
+    dated_turn = next((turn for turn in transcript.turns
+                       if ARABIC_TEXT.search(turn.text) and INCIDENT_CONTEXT.search(turn.text)
+                       and ARABIC_DATE_CUE.search(turn.text)), None)
+    if dated_turn is None:
+        return None
+    facts, _, unclear = _extract_statement(transcript.turns)
+    conflicts = statement_conflicts(facts, incident_date, declared_amount_cents, incident_type)
+    if not unclear and not {"statement_date_conflict", "statement_amount_conflict"}.intersection(conflicts):
+        return None
+
+    full = _transcribe_pass(content, ["Arabic"], ARABIC_DATE_HINTS)
+    excerpt, offset, duration = _date_window(content, dated_turn)
+    window = Transcript(status="asr_invalid_response", model=ASR_MODEL)
+    if duration:
+        window = _transcribe_pass(excerpt, ["Arabic"], ARABIC_DATE_HINTS)
+        window.turns = [
+            turn.model_copy(update={"start_ms": offset + turn.start_ms, "end_ms": offset + min(turn.end_ms, duration)})
+            for turn in window.turns if turn.start_ms < duration
+        ]
+    return ArabicRecheck(dated_turn.turn_id, full, window)
+
+
+def _confirmed_arabic_facts(
+    turns: list[Turn], facts: list[StatementFact], recheck: ArabicRecheck, unclear: list[int],
+) -> tuple[list[Turn], list[StatementFact], list[int]]:
+    full = statement_facts(recheck.full.turns)
+    window = statement_facts(recheck.window.turns)
+    readings = [
+        {str(fact.value) for fact in reading if fact.kind == "incident_date"}
+        for reading in (facts, full, window)
+    ]
+    agreements = {value for value in set().union(*readings) if sum(value in reading for reading in readings) >= 2}
+    confirmed = [fact for fact in facts if fact.kind != "incident_date"]
+    if len(agreements) == 1:
+        value = agreements.pop()
+        date_fact = next((fact for fact in facts if fact.kind == "incident_date" and fact.value == value), None)
+        if date_fact is None:
+            for candidate, source in ((window, recheck.window.turns), (full, recheck.full.turns)):
+                date_fact = next((fact for fact in candidate if fact.kind == "incident_date" and fact.value == value), None)
+                if date_fact is not None:
+                    turn = next(turn for turn in source if turn.turn_id == date_fact.turn_id)
+                    new_id = max(turn.turn_id for turn in turns) + 1
+                    turns = sorted([*turns, turn.model_copy(update={"turn_id": new_id})], key=lambda turn: turn.start_ms)
+                    date_fact = date_fact.model_copy(update={"turn_id": new_id})
+                    break
+        assert date_fact is not None
+        confirmed.insert(0, date_fact.model_copy(update={"corroborated": True}))
+        unclear = [turn_id for turn_id in unclear if turn_id != recheck.turn_id]
+    else:
+        unclear = sorted(set(unclear) | {recheck.turn_id})
+
+    amounts = {(fact.currency, fact.value) for fact in full if fact.kind == "amount_cents"}
+    confirmed = [
+        fact.model_copy(update={"corroborated": (fact.currency, fact.value) in amounts})
+        if fact.kind == "amount_cents" else fact
+        for fact in confirmed
+    ]
+    return turns, confirmed, unclear
+
+
 def statement_conflicts(
     facts: list[StatementFact], incident_date: date, declared_amount_cents: int, incident_type: str,
     *, exchange_rate: ExchangeRate | None = None,
@@ -338,7 +439,7 @@ def statement_conflicts(
             expected = incident_date.isoformat() if len(stated) == 10 else incident_date.strftime("--%m-%d")
             if stated != expected and "statement_date_conflict" not in conflicts:
                 conflicts.append("statement_date_conflict")
-        elif fact.kind == "amount_cents":
+        elif fact.kind == "amount_cents" and fact.corroborated is not False:
             compared_cents = int(fact.value)
             if fact.currency == "MAD":
                 if exchange_rate is None:
@@ -358,9 +459,12 @@ def statement_conflicts(
 
 def statement_evidence(
     transcript: Transcript, attachment_id: str, *, incident_date: date, declared_amount_cents: int,
-    incident_type: str,
+    incident_type: str, arabic_recheck: ArabicRecheck | None = None,
 ) -> Evidence:
-    facts, ambiguous_amounts, unclear = _extract_statement(transcript.turns if transcript.status == "transcribed" else [])
+    turns = transcript.turns if transcript.status == "transcribed" else []
+    facts, ambiguous_amounts, unclear = _extract_statement(turns)
+    if arabic_recheck is not None:
+        turns, facts, unclear = _confirmed_arabic_facts(turns, facts, arabic_recheck, unclear)
     has_mad = any(fact.currency == "MAD" for fact in facts)
     exchange_rate = _configured_exchange_rate() if has_mad else None
     issues = []
@@ -368,6 +472,8 @@ def statement_evidence(
         issues.append("statement_amount_unit_ambiguous")
     if has_mad:
         issues.append("statement_currency_mismatch")
+    if any(fact.corroborated is False for fact in facts):
+        issues.append("statement_amount_unconfirmed")
     conflicts = statement_conflicts(facts, incident_date, declared_amount_cents, incident_type,
                                     exchange_rate=exchange_rate)
     if transcript.status != "transcribed":
@@ -381,6 +487,8 @@ def statement_evidence(
         claim = "The voice note quotes a dirham amount. The claim form uses euros."
     elif ambiguous_amounts:
         claim = "The voice note contains an amount with an unclear currency or unit."
+    elif "statement_amount_unconfirmed" in issues:
+        claim = "The amount in the voice note needs to be checked against the recording."
     else:
         claim = "The claimant voice note is consistent with the claim form."
     return Evidence(
@@ -391,13 +499,18 @@ def statement_evidence(
             "model": transcript.model,
             "attachment_id": attachment_id,
             "duration_ms": transcript.duration_ms,
-            "turns": [turn.model_dump() for turn in transcript.turns],
+            "turns": [turn.model_dump() for turn in turns],
             "facts": [fact.model_dump(exclude_none=True) for fact in facts],
             "conflicts": conflicts,
             "unclear_date_turn_ids": unclear,
             "issues": issues,
             "ambiguous_amount_units": ambiguous_amounts,
             **({"exchange_rate": exchange_rate.model_dump(mode="json")} if exchange_rate else {}),
+            **({"arabic_recheck": {
+                "trigger_turn_id": arabic_recheck.turn_id,
+                "full": arabic_recheck.full.model_dump(mode="json"),
+                "date_window": arabic_recheck.window.model_dump(mode="json"),
+            }} if arabic_recheck else {}),
         },
         1.0 if transcript.status == "transcribed" else 0.0,
     )
