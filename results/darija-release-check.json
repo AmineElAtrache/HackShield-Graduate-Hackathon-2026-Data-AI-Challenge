@@ -1,0 +1,457 @@
+{
+  "verified_revision": "2539bc2",
+  "voice_commands": [
+    "python -B data/raw/hybrid-validation/task4_closed.py all (four French results from the live deterministic rerun)",
+    "python -B data/raw/hybrid-validation/task4_final_arabic.py ar-MA (two Darija results from the final implementation)"
+  ],
+  "scope": "Both technical roles exercised on Mounim's laptop. Live Muse transcription on synthetic WAVs with deterministic enforcement. Isolated local Qwen and hosted Muse reasoning checked separately on synthetic claims.",
+  "recordings": [
+    {
+      "file": "vn-001-consistent-fr.wav",
+      "wav_sha256": "f44b8835a61c0f2c59ec78553fa918ff2996953e518f1acea9e39b25815b815a",
+      "expected_route": "automatic",
+      "expected_conflicts": [],
+      "route": "automatic",
+      "conflicts": [],
+      "further_review_reason": [
+        "covered_collision"
+      ],
+      "eligible_amount_cents": 155000,
+      "fraud_score": 0.0,
+      "transcription_status": "transcribed",
+      "turns": [
+        {
+          "turn_id": 0,
+          "start_ms": 0,
+          "end_ms": 14380,
+          "text": "Bonjour. J'ai eu un accident le 17 novembre 2026 en me garant. Une voiture a heurté ma portière gauche. Le devis du garage est de 1850 euros."
+        }
+      ],
+      "facts": [
+        {
+          "kind": "incident_date",
+          "value": "2026-11-17",
+          "turn_id": 0,
+          "quote": "le 17 novembre 2026"
+        },
+        {
+          "kind": "amount_cents",
+          "value": 185000,
+          "currency": "EUR",
+          "turn_id": 0,
+          "quote": "1850 euros"
+        },
+        {
+          "kind": "event_type",
+          "value": "collision",
+          "turn_id": 0,
+          "quote": "heurté"
+        }
+      ],
+      "issues": [],
+      "unclear_date_turn_ids": [],
+      "arabic_recheck": null,
+      "turns_played_in_edge": 1,
+      "receipt_verified": true,
+      "original_audio_served": true,
+      "expected_checks_passed": true
+    },
+    {
+      "file": "vn-001-date-conflict-fr.wav",
+      "wav_sha256": "305bf0958b4c85a72fcca05d6940b8aaf542cc2c21ce90d60cc18f8422fa169c",
+      "expected_route": "human_review",
+      "expected_conflicts": [
+        "statement_date_conflict"
+      ],
+      "route": "human_review",
+      "conflicts": [
+        "statement_date_conflict"
+      ],
+      "further_review_reason": [
+        "claimant_statement_conflict"
+      ],
+      "eligible_amount_cents": null,
+      "fraud_score": 0.0,
+      "transcription_status": "transcribed",
+      "turns": [
+        {
+          "turn_id": 0,
+          "start_ms": 0,
+          "end_ms": 14060,
+          "text": "Bonjour. L'accident a eu lieu le neuf novembre deux mille-vingt-six sur le parking. Une voiture a heurté ma portière gauche. Le devis est de mille-huit-cent-cinquante euros."
+        }
+      ],
+      "facts": [
+        {
+          "kind": "incident_date",
+          "value": "2026-11-09",
+          "turn_id": 0,
+          "quote": "le 9 novembre 2026"
+        },
+        {
+          "kind": "amount_cents",
+          "value": 185000,
+          "currency": "EUR",
+          "turn_id": 0,
+          "quote": "1850 euros"
+        },
+        {
+          "kind": "event_type",
+          "value": "collision",
+          "turn_id": 0,
+          "quote": "heurté"
+        }
+      ],
+      "issues": [],
+      "unclear_date_turn_ids": [],
+      "arabic_recheck": null,
+      "turns_played_in_edge": 1,
+      "receipt_verified": true,
+      "original_audio_served": true,
+      "expected_checks_passed": true
+    },
+    {
+      "file": "vn-001-amount-conflict-fr.wav",
+      "wav_sha256": "4f8240f2c893eae2668a6e54f48d27b1352fff6531df0a63315b7553969a5874",
+      "expected_route": "human_review",
+      "expected_conflicts": [
+        "statement_amount_conflict"
+      ],
+      "route": "human_review",
+      "conflicts": [
+        "statement_amount_conflict"
+      ],
+      "further_review_reason": [
+        "claimant_statement_conflict"
+      ],
+      "eligible_amount_cents": null,
+      "fraud_score": 0.0,
+      "transcription_status": "transcribed",
+      "turns": [
+        {
+          "turn_id": 0,
+          "start_ms": 0,
+          "end_ms": 11980,
+          "text": "Bonjour. J'ai eu un accident le 17 novembre 2026 en me garant. Le garage m'a dit que la réparation coûtera 3400 euros."
+        }
+      ],
+      "facts": [
+        {
+          "kind": "incident_date",
+          "value": "2026-11-17",
+          "turn_id": 0,
+          "quote": "le 17 novembre 2026"
+        },
+        {
+          "kind": "amount_cents",
+          "value": 340000,
+          "currency": "EUR",
+          "turn_id": 0,
+          "quote": "3400 euros"
+        }
+      ],
+      "issues": [],
+      "unclear_date_turn_ids": [],
+      "arabic_recheck": null,
+      "turns_played_in_edge": 1,
+      "receipt_verified": true,
+      "original_audio_served": true,
+      "expected_checks_passed": true
+    },
+    {
+      "file": "vn-001-no-collision-fr.wav",
+      "wav_sha256": "f231f4dc0cf5e749c1f676edbacd9dbab3bc4a861aa551e850e17300b3277554",
+      "expected_route": "human_review",
+      "expected_conflicts": [
+        "statement_event_conflict"
+      ],
+      "route": "human_review",
+      "conflicts": [
+        "statement_event_conflict"
+      ],
+      "further_review_reason": [
+        "claimant_statement_conflict"
+      ],
+      "eligible_amount_cents": null,
+      "fraud_score": 0.0,
+      "transcription_status": "transcribed",
+      "turns": [
+        {
+          "turn_id": 0,
+          "start_ms": 0,
+          "end_ms": 10540,
+          "text": "bonjour, en fait il n'y a pas eu de collision. Le moteur est tombé en panne le 17 novembre 2026 sur le parking."
+        }
+      ],
+      "facts": [
+        {
+          "kind": "incident_date",
+          "value": "2026-11-17",
+          "turn_id": 0,
+          "quote": "le 17 novembre 2026"
+        },
+        {
+          "kind": "event_type",
+          "value": "no_collision",
+          "turn_id": 0,
+          "quote": "pas eu de collision"
+        }
+      ],
+      "issues": [],
+      "unclear_date_turn_ids": [],
+      "arabic_recheck": null,
+      "turns_played_in_edge": 1,
+      "receipt_verified": true,
+      "original_audio_served": true,
+      "expected_checks_passed": true
+    },
+    {
+      "file": "vn-001-consistent-ar.wav",
+      "wav_sha256": "5c1d179084111477d3f77bc31429cc1542927dad51382722823e309d8a2b5aa8",
+      "expected_route": "automatic",
+      "expected_conflicts": [],
+      "route": "automatic",
+      "conflicts": [],
+      "further_review_reason": [
+        "covered_collision"
+      ],
+      "eligible_amount_cents": 155000,
+      "fraud_score": 0.0,
+      "transcription_status": "transcribed",
+      "turns": [
+        {
+          "turn_id": 0,
+          "start_ms": 0,
+          "end_ms": 1180,
+          "text": "السلام عليكم"
+        },
+        {
+          "turn_id": 1,
+          "start_ms": 1820,
+          "end_ms": 13420,
+          "text": "وقع لي حادث يوم سبعتاشر نونبر الفين وستة وعشرون فاش كنت كنركب الطوموبيل. صدمات الطوموبيل الاخر الباب اليسر الدوفي ديال الكاراج هو اللي فكمان مية وخمسون يورو"
+        }
+      ],
+      "facts": [
+        {
+          "kind": "incident_date",
+          "value": "2026-11-17",
+          "turn_id": 1,
+          "quote": "يوم سبعتاشر نونبر الفين وستة وعشرون",
+          "corroborated": true
+        },
+        {
+          "kind": "amount_cents",
+          "value": 15000,
+          "currency": "EUR",
+          "turn_id": 1,
+          "quote": "مية وخمسون يورو",
+          "corroborated": false
+        },
+        {
+          "kind": "event_type",
+          "value": "collision",
+          "turn_id": 1,
+          "quote": "صدم"
+        }
+      ],
+      "issues": [
+        "statement_amount_unconfirmed"
+      ],
+      "unclear_date_turn_ids": [],
+      "arabic_recheck": {
+        "trigger_turn_id": 1,
+        "full": {
+          "status": "asr_timeout",
+          "model": "muse-voice-transcribe-1.0",
+          "duration_ms": null,
+          "turns": []
+        },
+        "date_window": {
+          "status": "transcribed",
+          "model": "muse-voice-transcribe-1.0",
+          "duration_ms": 5200,
+          "turns": [
+            {
+              "turn_id": 0,
+              "start_ms": 1800,
+              "end_ms": 6120,
+              "text": "وقع الحادث يوم سبعة عشر نونبر الفان وستة وعشرون فاش كنت كنغ"
+            }
+          ]
+        }
+      },
+      "turns_played_in_edge": 2,
+      "receipt_verified": true,
+      "original_audio_served": true,
+      "expected_checks_passed": true
+    },
+    {
+      "file": "vn-001-date-conflict-ar.wav",
+      "wav_sha256": "0364cb2cae859019ba3a5ee7d82007cae78e2aeca3b4dbff6c323b5bcb120812",
+      "expected_route": "human_review",
+      "expected_conflicts": [
+        "statement_date_conflict"
+      ],
+      "route": "human_review",
+      "conflicts": [
+        "statement_date_conflict"
+      ],
+      "further_review_reason": [
+        "claimant_statement_conflict"
+      ],
+      "eligible_amount_cents": null,
+      "fraud_score": 0.0,
+      "transcription_status": "transcribed",
+      "turns": [
+        {
+          "turn_id": 0,
+          "start_ms": 0,
+          "end_ms": 1260,
+          "text": "السلام عليكم"
+        },
+        {
+          "turn_id": 3,
+          "start_ms": 1800,
+          "end_ms": 5560,
+          "text": "الحادث وقع يوم تسعة نونبر الفين وستة وعشرون في البركانة"
+        },
+        {
+          "turn_id": 1,
+          "start_ms": 1900,
+          "end_ms": 8460,
+          "text": "الحادث وقع اليوم صباحا وين ضربني ستة وعشرون في الباركينغ دمات الطوموبيل وخر الباب اليسر"
+        },
+        {
+          "turn_id": 2,
+          "start_ms": 9180,
+          "end_ms": 12060,
+          "text": "الدوفي هو والثمان خمسون يورو"
+        }
+      ],
+      "facts": [
+        {
+          "kind": "incident_date",
+          "value": "2026-11-09",
+          "turn_id": 3,
+          "quote": "يوم تسعة نونبر الفين وستة وعشرون",
+          "corroborated": true
+        },
+        {
+          "kind": "event_type",
+          "value": "collision",
+          "turn_id": 1,
+          "quote": "ضربني"
+        },
+        {
+          "kind": "amount_cents",
+          "value": 5000,
+          "currency": "EUR",
+          "turn_id": 2,
+          "quote": "خمسون يورو",
+          "corroborated": false
+        }
+      ],
+      "issues": [
+        "statement_amount_unconfirmed"
+      ],
+      "unclear_date_turn_ids": [],
+      "arabic_recheck": {
+        "trigger_turn_id": 1,
+        "full": {
+          "status": "transcribed",
+          "model": "muse-voice-transcribe-1.0",
+          "duration_ms": 12560,
+          "turns": [
+            {
+              "turn_id": 0,
+              "start_ms": 60,
+              "end_ms": 1260,
+              "text": "السلام عليكم"
+            },
+            {
+              "turn_id": 1,
+              "start_ms": 1900,
+              "end_ms": 8540,
+              "text": "الحادث وقع يوم 9 نونبر 2026 في البركانة. السدمة طوموبيل وخر الباب اليسر."
+            },
+            {
+              "turn_id": 2,
+              "start_ms": 9100,
+              "end_ms": 12060,
+              "text": "الدوفة هو والتامان وخمسون يورو"
+            }
+          ]
+        },
+        "date_window": {
+          "status": "transcribed",
+          "model": "muse-voice-transcribe-1.0",
+          "duration_ms": 5200,
+          "turns": [
+            {
+              "turn_id": 0,
+              "start_ms": 1800,
+              "end_ms": 5560,
+              "text": "الحادث وقع يوم تسعة نونبر الفين وستة وعشرون في البركانة"
+            },
+            {
+              "turn_id": 1,
+              "start_ms": 6200,
+              "end_ms": 6200,
+              "text": "س"
+            }
+          ]
+        }
+      },
+      "turns_played_in_edge": 4,
+      "receipt_verified": true,
+      "original_audio_served": true,
+      "expected_checks_passed": true
+    }
+  ],
+  "summary": {
+    "audios": 6,
+    "audios_passing_all_expected_checks": 6,
+    "matched_routes": 6,
+    "matched_conflicts": 6,
+    "returned_turns": 10,
+    "played_turns": 10
+  },
+  "tests": {
+    "pytest_passed": 238,
+    "pytest_total": 238,
+    "subtests_passed": 10,
+    "subtests_total": 10,
+    "web_typecheck_exit_code": 0,
+    "web_build_exit_code": 0
+  },
+  "bench_page": {
+    "browser_observed_recall_at_5": "0.708",
+    "exhaustive_reference_clauses": 50,
+    "runtime_starter_fallback_clauses": 5
+  },
+  "other_end_to_end": {
+    "organizer_claims": 4,
+    "perturbations": 3,
+    "local_qwen_container_verified_proposals": 2,
+    "local_qwen_container_cases": 3,
+    "hosted_muse_container_verified_proposals": 2,
+    "hosted_muse_container_cases": 3,
+    "local_gpu_replay_integration_passed": true,
+    "private_regions_clicked": 6,
+    "private_observation_targets_verified": 4,
+    "wrong_photo_http_status": 422
+  },
+  "transient_failures": [
+    "The first French collision-denial run timed out. The same WAV subsequently produced the expected event conflict.",
+    "During an earlier run the existing Ollama listener produced a 502 from the proposer relay. An isolated local listener on port 11436 completed the retry.",
+    "The initial Darija reruns included a timeout, an unrecognized pronunciation of seventeen and inconsistent dates. The final rerun corroborated 9 November 2026 on the original WAV. EUR 50 remained in the evidence as an unconfirmed transcription."
+  ],
+  "access_and_release_checks": "Amine's own computer and participation, independent holdout review, ML2 and VehiDE rights, authorized AI assistance and SecDojo submission details are outside this single-workstation run.",
+  "solo_walkthrough": {
+    "status": "passed_solo_technical_walkthrough",
+    "automated_walkthrough_elapsed_s": 20.761,
+    "planned_presentation_s": 300,
+    "checkpoints": 8
+  }
+}

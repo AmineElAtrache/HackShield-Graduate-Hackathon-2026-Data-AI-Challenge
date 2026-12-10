@@ -2,6 +2,8 @@
 
 The tested source was `7976cc6` on `mounim-mvp-integration`, exported into a clean directory. The prototype met the organizer's published functional minimum on the supplied auto claims. Submission readiness remains open. The local measurements cover synthetic claim labels and a separate vision split. Competition rank depends on the platform and jury. [Organizer starter kit](https://github.com/BendaoudHamza/HackShield-Graduate-Hackathon-2026-Data-AI-Challenge#readme) · [Evaluation guide](https://github.com/BendaoudHamza/HackShield-Graduate-Hackathon-2026-Data-AI-Challenge/blob/main/EVALUATOR_GUIDE.md) · [Competition rules](https://axa-hackshield-hackathon.sec-dojo.com/rules)
 
+The follow-up on `2539bc2` closed the frozen Darija route and conflict mismatch and corrected the benchmark label. The final verification passed all six frozen notes and the updated eight-check solo walkthrough. The independent and administrative release checks below remain open. [Follow-up results](darija-release-check.json)
+
 ## Release checks
 
 | Check | Result |
