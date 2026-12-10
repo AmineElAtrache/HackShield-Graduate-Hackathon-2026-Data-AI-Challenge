@@ -20,6 +20,7 @@ Les boîtes et les observations des photos de démonstration sont annotées à l
 | Décision, score et raisons de la revue fraude | [Quatre cas organisateur et trois cas dégradés](results/common.json), notamment `CLM-SYN-003`, indice 0,60 et clause C-04 |
 | Cas de revue, correction et historique | [Dossier dégradé](demo/review-case.json) · [Identifiants des versions et contrôles de l'interface](results/release-smoke.json) |
 | Évaluation, coût, latence, erreurs et limites | [Rapport sinistres](results/REPORT.md) · [Rapport vision](eval/vision/results/STATUS.md) |
+| Vérification finale du plan initial et du README | [Contrôles réussis et points ouverts](results/PLAN_CONFORMANCE.md) |
 | Jeux de données, provenance et poids | [Manifeste des ressources](eval/vision/manifest.json) · [Guide des données](DATASETS.md) |
 
 ## Résultats du profil hybride
