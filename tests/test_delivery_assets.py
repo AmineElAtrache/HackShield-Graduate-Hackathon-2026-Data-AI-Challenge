@@ -6,12 +6,26 @@ import pytest
 from PIL import Image
 from pypdf import PdfReader
 
+from src.vericlaim.audio import validate_wav
 from src.vericlaim.verifier import canonical_digest
 from src.vericlaim.vision import VisionResult
 
 
 ROOT = Path(__file__).resolve().parents[1]
 DEMO = ROOT / "demo"
+
+
+def test_darija_samples_match_upload_format_and_cover_each_claim():
+    folder = DEMO / "darija"
+    manifest = json.loads((folder / "transcripts.json").read_text(encoding="utf-8"))
+    claims = json.loads((ROOT / "data/synthetic-dataset/claims.json").read_text(encoding="utf-8"))
+    expected = {(c["claim_id"], role) for c in claims for role in ("claimant", "assistant")}
+    assert sorted((s["claim_id"], s["role"]) for s in manifest["samples"]) == sorted(expected)
+    for sample in manifest["samples"]:
+        wav = validate_wav((folder / sample["file"]).read_bytes())
+        assert wav.sample_rate == 24_000
+        assert wav.duration_ms > 0
+        assert sample["text"].strip()
 
 
 @pytest.mark.parametrize(

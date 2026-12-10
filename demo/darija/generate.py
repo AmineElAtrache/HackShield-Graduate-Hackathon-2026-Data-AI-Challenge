@@ -5,7 +5,18 @@ import json
 import wave
 from pathlib import Path
 
+import numpy as np
 from piper import PiperVoice, SynthesisConfig
+
+
+WAV_RATE = 24_000
+
+
+def resample_for_upload(pcm, source_rate):
+    """Interpolate the 22.05 kHz Darija voice onto the API's 24 kHz time grid."""
+    count = round(len(pcm) * WAV_RATE / source_rate)
+    positions = np.arange(count) * source_rate / WAV_RATE
+    return np.interp(positions, np.arange(len(pcm)), pcm).round().astype("<i2")
 
 
 def main():
@@ -21,11 +32,11 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     for sample in samples["samples"]:
         with wave.open(str(args.output / sample["file"]), "wb") as wav:
-            wav.setparams((1, 2, voice.config.sample_rate, 0, "NONE", "not compressed"))
+            wav.setparams((1, 2, WAV_RATE, 0, "NONE", "not compressed"))
             for index, chunk in enumerate(voice.synthesize(sample["text"], syn_config=settings)):
                 if index:
-                    wav.writeframes(bytes(round(0.20 * chunk.sample_rate) * 2))
-                wav.writeframes(chunk.audio_int16_bytes)
+                    wav.writeframes(bytes(round(0.20 * WAV_RATE) * 2))
+                wav.writeframes(resample_for_upload(chunk.audio_int16_array, chunk.sample_rate).tobytes())
 
 
 if __name__ == "__main__":

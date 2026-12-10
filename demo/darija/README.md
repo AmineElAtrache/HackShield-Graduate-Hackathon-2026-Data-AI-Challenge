@@ -1,6 +1,6 @@
 # Moroccan Darija speech samples
 
-These eight synthetic WAVs pair a driver's declaration with a proposed spoken response for each VeriClaim auto claim. Both roles use the same synthetic Moroccan voice. Each file contains one utterance in mono, 16-bit PCM at 22,050 Hz. [Transcripts and English meanings](transcripts.json) · [Source claims](../../data/synthetic-dataset/claims.json)
+These eight synthetic WAVs pair a driver's declaration with a proposed spoken response for each VeriClaim auto claim. Both roles use the same synthetic Moroccan voice. Each file contains one utterance in mono, 16-bit PCM at 24,000 Hz for the voice-note upload API. [Transcripts and English meanings](transcripts.json) · [Source claims](../../data/synthetic-dataset/claims.json)
 
 | Claim | Driver statement | Spoken response | Listen for |
 | --- | --- | --- | --- |
@@ -9,7 +9,7 @@ These eight synthetic WAVs pair a driver's declaration with a proposed spoken re
 | CLM-SYN-003 | [Date and amount declared](003-claimant.wav) | [Conflicting evidence](003-assistant.wav) | The driver says 25 November and €9,800. The response explains the review without accusing the driver. |
 | CLM-SYN-004 | [Engine failure](004-claimant.wav) | [Coverage explanation](004-assistant.wav) | The driver's negation rules out a collision. That distinction changes coverage. |
 
-For a TTS test, give your voice engine a `text` entry from the transcript file, then listen for the case-specific details above. For a transcription test, use the matching WAV as input and compare its words with the same entry. The current claim API accepts photos and PDFs. These samples can be tested independently. The WAV format, duration and signal levels were checked locally. A Darija speaker can assess pronunciation using the transcripts.
+For a TTS test, give your voice engine an assistant `text` entry and compare the playback with the reference WAV. For a transcription test, select the matching claim in the intake UI, attach its **claimant** WAV as a voice note, then compare the transcript with the driver's words. Hosted transcription requires the authorized audio profile. The assistant clips demonstrate spoken replies and should be played separately from the evidence submitted by the driver. The WAV format, duration and signal levels were checked locally. A Darija speaker can assess pronunciation using the transcripts. [Voice-note setup](../../SETUP.md)
 
 ## Regenerate locally
 
