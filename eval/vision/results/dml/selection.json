@@ -1,0 +1,48 @@
+{
+  "localization": {
+    "status": "engineering comparison; review source rights and negative-control uncertainty",
+    "ranking": [
+      {
+        "model": "yolov8s-worldv2",
+        "development_score": 0.3790849673202614
+      },
+      {
+        "model": "ml2",
+        "development_score": 0.35750235615587767
+      },
+      {
+        "model": "autops26",
+        "development_score": 0.15300131789357105
+      },
+      {
+        "model": "autops11",
+        "development_score": 0.14362976426416776
+      },
+      {
+        "model": "autops8",
+        "development_score": 0.13368630579823582
+      }
+    ]
+  },
+  "segmentation": {
+    "status": "engineering comparison; review source rights and negative-control uncertainty",
+    "ranking": [
+      {
+        "model": "ml2",
+        "development_score": 0.42968042932931394
+      },
+      {
+        "model": "autops26",
+        "development_score": 0.2515377263061662
+      },
+      {
+        "model": "autops11",
+        "development_score": 0.2228988407618573
+      },
+      {
+        "model": "autops8",
+        "development_score": 0.2169849612564731
+      }
+    ]
+  }
+}

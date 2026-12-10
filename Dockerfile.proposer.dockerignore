@@ -1,0 +1,13 @@
+**
+!pyproject.toml
+!uv.lock
+!data/policy-corpus/auto-policy-extended.md
+!src/
+!src/vericlaim/
+!src/vericlaim/__init__.py
+!src/vericlaim/arbiter.py
+!src/vericlaim/verifier.py
+!src/vericlaim/model_gateway.py
+!src/vericlaim/model_proposal.py
+!src/vericlaim/policy_corpus.py
+!src/vericlaim/proposer_worker.py

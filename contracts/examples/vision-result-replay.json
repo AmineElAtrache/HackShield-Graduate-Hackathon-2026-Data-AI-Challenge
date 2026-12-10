@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "run_id": "run-dev-001",
+  "attachment_id": "att-synthetic-photo",
+  "profile": "replay",
+  "status": "ok",
+  "width": 1280,
+  "height": 720,
+  "quality_reasons": [],
+  "detections": [
+    {
+      "region_index": 0,
+      "damage_type": "dent",
+      "bbox_xyxy": [0.26, 0.41, 0.43, 0.58],
+      "detector_score": 0.82,
+      "model_version": "synthetic-fixture-v1"
+    }
+  ],
+  "semantic_observations": [
+    {
+      "region_index": 0,
+      "vehicle_part": "front_left_door",
+      "damage_type": "dent",
+      "visible_severity": "moderate",
+      "strategy": "targeted_crop",
+      "model_version": "qwen-fixture-v1"
+    }
+  ],
+  "elapsed_ms": null
+}

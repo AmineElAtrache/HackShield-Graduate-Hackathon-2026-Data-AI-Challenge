@@ -1,0 +1,140 @@
+{
+  "perceptual_hash": {
+    "algorithm": "ImageHash phash, 64 bits",
+    "hamming_threshold": 8,
+    "pairs": 10000,
+    "minimum_distance": 12,
+    "candidates": []
+  },
+  "classification": {
+    "development-autops11-12": {
+      "tp": 10,
+      "fp": 4,
+      "fn": 11,
+      "micro_f1": 0.5714285714285714
+    },
+    "development-autops11-100": {
+      "tp": 70,
+      "fp": 49,
+      "fn": 93,
+      "micro_f1": 0.49645390070921985
+    },
+    "development-autops26-12": {
+      "tp": 8,
+      "fp": 5,
+      "fn": 13,
+      "micro_f1": 0.47058823529411764
+    },
+    "development-autops26-100": {
+      "tp": 65,
+      "fp": 32,
+      "fn": 98,
+      "micro_f1": 0.5
+    },
+    "development-autops8-12": {
+      "tp": 11,
+      "fp": 8,
+      "fn": 10,
+      "micro_f1": 0.55
+    },
+    "development-autops8-100": {
+      "tp": 72,
+      "fp": 54,
+      "fn": 91,
+      "micro_f1": 0.4982698961937716
+    },
+    "development-ml2-12": {
+      "tp": 15,
+      "fp": 3,
+      "fn": 6,
+      "micro_f1": 0.7692307692307693
+    },
+    "development-ml2-100": {
+      "tp": 121,
+      "fp": 20,
+      "fn": 42,
+      "micro_f1": 0.7960526315789473
+    },
+    "development-xcar-12": {
+      "tp": 5,
+      "fp": 11,
+      "fn": 16,
+      "micro_f1": 0.2702702702702703
+    },
+    "development-xcar-100": {
+      "tp": 58,
+      "fp": 69,
+      "fn": 105,
+      "micro_f1": 0.4
+    },
+    "development-yolov8s-worldv2-12": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 21,
+      "micro_f1": 0.0
+    },
+    "development-yolov8s-worldv2-100": {
+      "tp": 0,
+      "fp": 0,
+      "fn": 163,
+      "micro_f1": 0.0
+    },
+    "development-qwen-full": {
+      "tp": 11,
+      "fp": 6,
+      "fn": 10,
+      "micro_f1": 0.5789473684210527
+    },
+    "development-qwen-crops": {
+      "tp": 13,
+      "fp": 3,
+      "fn": 8,
+      "micro_f1": 0.7027027027027027
+    },
+    "protected-ml2-100": {
+      "tp": 126,
+      "fp": 31,
+      "fn": 67,
+      "micro_f1": 0.72
+    },
+    "protected-qwen-full": {
+      "tp": 94,
+      "fp": 70,
+      "fn": 99,
+      "micro_f1": 0.5266106442577031
+    },
+    "protected-qwen-crops": {
+      "tp": 98,
+      "fp": 49,
+      "fn": 95,
+      "micro_f1": 0.5764705882352941
+    }
+  },
+  "quality": {
+    "blur": {
+      "fit_scores": {
+        "2.0": 1.0,
+        "1.0": 0.5,
+        "4.0": 1.0,
+        "8.0": 1.0,
+        "16.0": 1.0
+      },
+      "selected": 2.0,
+      "check_balanced_accuracy": 1.0,
+      "frozen_threshold": 2.0,
+      "frozen_check_balanced_accuracy": 1.0
+    },
+    "clipping": {
+      "fit_scores": {
+        "0.98": 1.0,
+        "0.9": 1.0,
+        "0.95": 1.0,
+        "0.99": 1.0
+      },
+      "selected": 0.98,
+      "check_balanced_accuracy": 1.0,
+      "frozen_threshold": 0.98,
+      "frozen_check_balanced_accuracy": 1.0
+    }
+  }
+}

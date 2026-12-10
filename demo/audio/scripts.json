@@ -1,0 +1,56 @@
+[
+  {
+    "file": "vn-001-consistent-fr.wav",
+    "claim_id": "CLM-SYN-001",
+    "language": "fr-FR",
+    "source": "tts",
+    "text": "Bonjour. J'ai eu un accident le 17 novembre 2026 en me garant. Une voiture a heurté ma portière gauche. Le devis du garage est de 1850 euros.",
+    "expected_conflicts": [],
+    "expected_route": "automatic"
+  },
+  {
+    "file": "vn-001-date-conflict-fr.wav",
+    "claim_id": "CLM-SYN-001",
+    "language": "fr-FR",
+    "source": "tts",
+    "text": "Bonjour. L'accident a eu lieu le 9 novembre 2026 sur le parking. Une voiture a heurté ma portière gauche. Le devis est de 1850 euros.",
+    "expected_conflicts": ["statement_date_conflict"],
+    "expected_route": "human_review"
+  },
+  {
+    "file": "vn-001-amount-conflict-fr.wav",
+    "claim_id": "CLM-SYN-001",
+    "language": "fr-FR",
+    "source": "tts",
+    "text": "Bonjour. J'ai eu un accident le 17 novembre 2026 en me garant. Le garage m'a dit que la réparation coûtera 3400 euros.",
+    "expected_conflicts": ["statement_amount_conflict"],
+    "expected_route": "human_review"
+  },
+  {
+    "file": "vn-001-no-collision-fr.wav",
+    "claim_id": "CLM-SYN-001",
+    "language": "fr-FR",
+    "source": "tts",
+    "text": "Bonjour. En fait il n'y a pas eu de collision. Le moteur est tombé en panne le 17 novembre 2026 sur le parking.",
+    "expected_conflicts": ["statement_event_conflict"],
+    "expected_route": "human_review"
+  },
+  {
+    "file": "vn-001-consistent-ar.wav",
+    "claim_id": "CLM-SYN-001",
+    "language": "ar-MA",
+    "source": "piper-tts",
+    "text": "السلام عليكم. وقع لي حادث يوم 17 نونبر 2026 فاش كنت كنركن الطوموبيل. صدمات طوموبيل أخرى الباب اليسر. الدوفي ديال الكراج هو 1850 يورو.",
+    "expected_conflicts": [],
+    "expected_route": "automatic"
+  },
+  {
+    "file": "vn-001-date-conflict-ar.wav",
+    "claim_id": "CLM-SYN-001",
+    "language": "ar-MA",
+    "source": "piper-tts",
+    "text": "السلام عليكم. الحادث وقع يوم 9 نونبر 2026 فالباركينغ. صدمات طوموبيل أخرى الباب اليسر. الدوفي هو 1850 يورو.",
+    "expected_conflicts": ["statement_date_conflict"],
+    "expected_route": "human_review"
+  }
+]

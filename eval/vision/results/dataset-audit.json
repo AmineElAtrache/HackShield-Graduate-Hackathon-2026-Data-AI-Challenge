@@ -1,0 +1,53 @@
+{
+  "annotations": {
+    "0Train_via_annos.json": {
+      "sha256": "66b0ad04972311b2fdd3f8d78383e7ab3875beb78432997687092f0bbf6d8028",
+      "images": 11621,
+      "empty_images": 0,
+      "instances": {
+        "mat_bo_phan": 2370,
+        "rach": 4546,
+        "mop_lom": 4709,
+        "tray_son": 12267,
+        "vo_kinh": 1824,
+        "thung": 2006,
+        "be_den": 2324
+      }
+    },
+    "0Val_via_annos.json": {
+      "sha256": "81895b801a4ab9b4413b3781b73afa5e073a3aee9987e16b9a19a92c2893f405",
+      "images": 2324,
+      "empty_images": 0,
+      "instances": {
+        "rach": 963,
+        "tray_son": 2380,
+        "vo_kinh": 397,
+        "mat_bo_phan": 448,
+        "thung": 417,
+        "mop_lom": 972,
+        "be_den": 458
+      }
+    }
+  },
+  "decode_errors": [
+    {
+      "image": "image/image/02012020_082351image833616.jpg",
+      "error": "image file is truncated (21 bytes not processed)"
+    }
+  ],
+  "local_preprocessing": {
+    "selection": "complete JPEGs in archive transfer prefix, archive order",
+    "images": 301,
+    "width_range": [
+      600,
+      2016
+    ],
+    "height_range": [
+      600,
+      2016
+    ],
+    "mean_ms": 20.082402336983584,
+    "p95_ms": 32.66469994559884,
+    "operation": "Pillow decode, orient, convert RGB and thumbnail 640; CPU only; excludes archive I/O"
+  }
+}

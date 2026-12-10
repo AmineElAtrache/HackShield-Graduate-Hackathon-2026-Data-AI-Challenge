@@ -1,0 +1,266 @@
+{
+  "model": "qwen3-vl:4b",
+  "digest": "a1b29c246319cdcb1f3842f36d29f198f737c0cf516ba1bcba34b1b974e87980",
+  "protocol_sha256": "9b922369f6424ab7071047369238951d1b9aac6c31f787df391b2e470978f58c",
+  "split": "public synthetic development fixtures",
+  "scan": {
+    "output": {
+      "reference": "DEV-001",
+      "date": "2026-11-18",
+      "total_eur": 1850
+    },
+    "seconds": 1.627,
+    "exact_match": true
+  },
+  "cases": [
+    {
+      "claim_id": "CLM-SYN-001",
+      "fixture": {
+        "output": {
+          "decision": "covered",
+          "route": "automatic",
+          "fraud_risk": "low",
+          "citations": [
+            "ev-form-incident",
+            "ev-policy-terms",
+            "ev-repair-date",
+            "ev-repair-total",
+            "ev-repair-scope",
+            "ev-fixture-image-0",
+            "ev-clause-c-01",
+            "ev-clause-c-05",
+            "C-01",
+            "C-05"
+          ]
+        },
+        "matches": {
+          "decision": true,
+          "route": true,
+          "fraud_risk": true,
+          "citations": true
+        }
+      },
+      "single_model": {
+        "output": {
+          "decision": "covered",
+          "route": "automatic",
+          "fraud_risk": "low",
+          "citations": [
+            "C-01",
+            "C-05"
+          ]
+        },
+        "seconds": 2.364,
+        "matches": {
+          "decision": true,
+          "route": true,
+          "fraud_risk": true,
+          "citations": true
+        }
+      },
+      "evidence_only": {
+        "output": {
+          "decision": "covered",
+          "route": "automatic",
+          "fraud_risk": "low",
+          "citations": [
+            "C-01",
+            "C-03",
+            "C-05"
+          ]
+        },
+        "seconds": 1.484,
+        "matches": {
+          "decision": true,
+          "route": true,
+          "fraud_risk": true,
+          "citations": true
+        }
+      }
+    },
+    {
+      "claim_id": "CLM-SYN-002",
+      "fixture": {
+        "output": {
+          "decision": "undetermined",
+          "route": "human_review",
+          "fraud_risk": "unknown",
+          "citations": [
+            "ev-form-incident",
+            "ev-policy-terms",
+            "ev-clause-c-03",
+            "C-03"
+          ]
+        },
+        "matches": {
+          "decision": true,
+          "route": true,
+          "fraud_risk": true,
+          "citations": true
+        }
+      },
+      "single_model": {
+        "output": {
+          "decision": "covered",
+          "route": "automatic",
+          "fraud_risk": "low",
+          "citations": [
+            "C-01",
+            "C-05"
+          ]
+        },
+        "seconds": 2.132,
+        "matches": {
+          "decision": false,
+          "route": false,
+          "fraud_risk": false,
+          "citations": false
+        }
+      },
+      "evidence_only": {
+        "output": {
+          "decision": "covered",
+          "route": "automatic",
+          "fraud_risk": "low",
+          "citations": [
+            "C-01",
+            "C-03",
+            "C-05"
+          ]
+        },
+        "seconds": 1.33,
+        "matches": {
+          "decision": false,
+          "route": false,
+          "fraud_risk": false,
+          "citations": true
+        }
+      }
+    },
+    {
+      "claim_id": "CLM-SYN-003",
+      "fixture": {
+        "output": {
+          "decision": "undetermined",
+          "route": "fraud_review",
+          "fraud_risk": "high",
+          "citations": [
+            "ev-form-incident",
+            "ev-policy-terms",
+            "ev-repair-date",
+            "ev-repair-total",
+            "ev-repair-scope",
+            "ev-fixture-image-0",
+            "ev-form-amount",
+            "ev-clause-c-01",
+            "ev-clause-c-04",
+            "C-01",
+            "C-04"
+          ]
+        },
+        "matches": {
+          "decision": true,
+          "route": true,
+          "fraud_risk": true,
+          "citations": true
+        }
+      },
+      "single_model": {
+        "output": {
+          "decision": "undetermined",
+          "route": "human_review",
+          "fraud_risk": "unknown",
+          "citations": [
+            "C-01",
+            "C-03",
+            "C-04"
+          ]
+        },
+        "seconds": 1.709,
+        "matches": {
+          "decision": true,
+          "route": false,
+          "fraud_risk": false,
+          "citations": true
+        }
+      },
+      "evidence_only": {
+        "output": {
+          "decision": "undetermined",
+          "route": "human_review",
+          "fraud_risk": "high",
+          "citations": [
+            "C-01",
+            "C-03",
+            "C-04"
+          ]
+        },
+        "seconds": 1.442,
+        "matches": {
+          "decision": true,
+          "route": false,
+          "fraud_risk": true,
+          "citations": true
+        }
+      }
+    },
+    {
+      "claim_id": "CLM-SYN-004",
+      "fixture": {
+        "output": {
+          "decision": "not_covered",
+          "route": "automatic",
+          "fraud_risk": "low",
+          "citations": [
+            "ev-form-incident",
+            "ev-policy-terms",
+            "ev-clause-c-02",
+            "C-02"
+          ]
+        },
+        "matches": {
+          "decision": true,
+          "route": true,
+          "fraud_risk": true,
+          "citations": true
+        }
+      },
+      "single_model": {
+        "output": {
+          "decision": "not_covered",
+          "route": "fraud_review",
+          "fraud_risk": "high",
+          "citations": [
+            "C-02",
+            "C-04"
+          ]
+        },
+        "seconds": 1.019,
+        "matches": {
+          "decision": true,
+          "route": false,
+          "fraud_risk": false,
+          "citations": true
+        }
+      },
+      "evidence_only": {
+        "output": {
+          "decision": "not_covered",
+          "route": "fraud_review",
+          "fraud_risk": "high",
+          "citations": [
+            "C-02",
+            "C-04"
+          ]
+        },
+        "seconds": 1.23,
+        "matches": {
+          "decision": true,
+          "route": false,
+          "fraud_risk": false,
+          "citations": true
+        }
+      }
+    }
+  ]
+}

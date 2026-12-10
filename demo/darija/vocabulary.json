@@ -1,0 +1,26 @@
+{
+  "language": "Moroccan Darija (ary-MA)",
+  "purpose": "Synthetic speech and vocabulary checks, separate from the six frozen routing fixtures",
+  "samples": [
+    {
+      "file": "ma-parking-estimate.wav",
+      "text": "نهار سبعتاش نونبر ألفين وستة وعشرين، وقعات ليا كسيدة فالباركينغ. طوموبيل صدمات ليا الباب اللي فاليسر. مول الكاراج عطاني الدوفي ديال التصليح فيه ألف وخمسمية درهم.",
+      "english": "On 17 November 2026 I had a parking accident. A car hit my left door. The garage gave me a repair quote for 1,500 dirhams."
+    },
+    {
+      "file": "ma-report-and-photo.wav",
+      "text": "من بعد الكسيدة عمرنا الكونسطا وصورت البيبان والبارشوك ديال الطوموبيل. صيفطت التصاور للتأمين. الديفي باقي ما واجدش.",
+      "english": "After the accident we filled in the accident report. I photographed the doors and bumper and sent the photos to the insurer. The estimate is not ready yet."
+    },
+    {
+      "file": "ma-repair-invoice.wav",
+      "text": "فاللول مول الگاراژ قال ليا التصليح غادي يكلف ثلاثة لاف درهم. ملي سالا عطاني الفاتورة فيها ثلاثة لاف وربعمية درهم. بغيت نعرف شحال ديال الفرانشيز وشحال غادي يعوضوني.",
+      "english": "The garage first quoted 3,000 dirhams. The final invoice was 3,400 dirhams. I want to know the deductible and the reimbursement."
+    },
+    {
+      "file": "ma-engine-breakdown.wav",
+      "text": "الموطور حبس ليا فالطريق. ما ضربت والو وما كانت حتى شي كسيدة. عيطت للديباناج وخلصت ميتين وخمسين درهم.",
+      "english": "My engine stopped on the road. I hit nothing and there was no collision. I called roadside assistance and paid 250 dirhams."
+    }
+  ]
+}

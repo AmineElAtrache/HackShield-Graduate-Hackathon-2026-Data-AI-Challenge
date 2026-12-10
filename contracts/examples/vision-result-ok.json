@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "run_id": "run-dev-001",
+  "attachment_id": "att-synthetic-photo",
+  "profile": "fixture",
+  "status": "ok",
+  "width": 1280,
+  "height": 720,
+  "quality_reasons": [],
+  "detections": [
+    {
+      "region_index": 0,
+      "damage_type": "dent",
+      "bbox_xyxy": [0.26, 0.41, 0.43, 0.58],
+      "detector_score": 0.82,
+      "model_version": "synthetic-fixture-v1"
+    }
+  ],
+  "semantic_observations": [],
+  "elapsed_ms": null
+}

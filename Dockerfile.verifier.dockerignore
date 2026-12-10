@@ -1,0 +1,9 @@
+**
+!src/
+src/**
+!src/vericlaim/
+src/vericlaim/**
+!src/vericlaim/__init__.py
+!src/vericlaim/arbiter.py
+!src/vericlaim/verifier.py
+!src/vericlaim/verify_worker.py

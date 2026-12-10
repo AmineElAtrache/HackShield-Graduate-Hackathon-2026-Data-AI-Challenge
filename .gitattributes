@@ -1,0 +1,11 @@
+# The PDF cross-reference offsets and replay photo hashes depend on the exact bytes.
+demo/*.pdf binary
+demo/*.webp binary
+demo/*.webm binary
+demo/audio/*.wav binary
+web/public/damage-sample.webp binary
+demo/video/**/*.mp4 binary
+demo/video/**/*.wav binary
+demo/video/**/*.png binary
+demo/video/**/*.webp binary
+demo/video/**/*.jpg binary

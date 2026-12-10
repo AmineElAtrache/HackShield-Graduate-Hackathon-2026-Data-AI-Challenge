@@ -1,0 +1,83 @@
+{
+  "train": {
+    "images": 11621,
+    "zero_region_images": 0,
+    "instances": {
+      "mat_bo_phan": 2370,
+      "rach": 4546,
+      "mop_lom": 4709,
+      "tray_son": 12267,
+      "vo_kinh": 1824,
+      "thung": 2006,
+      "be_den": 2324
+    }
+  },
+  "validation": {
+    "images": 2324,
+    "zero_region_images": 0,
+    "instances": {
+      "rach": 963,
+      "tray_son": 2380,
+      "vo_kinh": 397,
+      "mat_bo_phan": 448,
+      "thung": 417,
+      "mop_lom": 972,
+      "be_den": 458
+    }
+  },
+  "validation_groups_also_in_train": 401,
+  "seed": 20261209,
+  "development": {
+    "images": 100,
+    "classes": {
+      "broken_lamp": 12,
+      "paint_scratch": 105,
+      "dent": 52,
+      "tear": 34,
+      "broken_glass": 20,
+      "puncture": 16,
+      "missing_part": 16
+    },
+    "skipped": {
+      "group_in_train": 18,
+      "decode_error": 1
+    },
+    "dimension_range": [
+      [
+        204,
+        153
+      ],
+      [
+        2016,
+        2016
+      ]
+    ],
+    "manifest_sha256": "76321afeb93d0577a7b75c41a20aafd527aa33c932fc48dde0dc311437e823fd"
+  },
+  "protected": {
+    "images": 100,
+    "classes": {
+      "puncture": 31,
+      "paint_scratch": 114,
+      "tear": 50,
+      "dent": 48,
+      "missing_part": 14,
+      "broken_glass": 17,
+      "broken_lamp": 20
+    },
+    "skipped": {
+      "group_in_train": 24
+    },
+    "dimension_range": [
+      [
+        204,
+        153
+      ],
+      [
+        2016,
+        1512
+      ]
+    ],
+    "manifest_sha256": "8ab5fa513203f3afb42c13e24b194ec6c03ebd0e4f1a4289d002d808afaf2d87"
+  }
+}

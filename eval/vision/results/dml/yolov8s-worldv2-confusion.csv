@@ -1,0 +1,8 @@
+actual,predicted,count
+broken_glass,background,20
+broken_lamp,background,12
+dent,background,52
+missing_part,background,16
+paint_scratch,background,105
+puncture,background,16
+tear,background,34

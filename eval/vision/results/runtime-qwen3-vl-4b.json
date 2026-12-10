@@ -1,0 +1,26 @@
+{
+  "model": "qwen3-vl:4b",
+  "digest": "a1b29c246319cdcb1f3842f36d29f198f737c0cf516ba1bcba34b1b974e87980",
+  "probe": "one short text request, batch one",
+  "runs": [
+    {
+      "phase": "cold",
+      "wall_s": 9.018110599834472,
+      "load_s": 8.843853,
+      "tokens": 10,
+      "done_reason": "stop",
+      "answered": true
+    },
+    {
+      "phase": "warm",
+      "wall_s": 0.15147489961236715,
+      "load_s": 0.0032143,
+      "tokens": 10,
+      "done_reason": "stop",
+      "answered": true
+    }
+  ],
+  "resident_vram_bytes": 4357357567,
+  "peak_sampled_nvidia_device_mib": 4611,
+  "keep_alive": "10m"
+}

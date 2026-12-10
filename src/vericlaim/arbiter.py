@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 
-SourceType = Literal["form", "image", "pdf", "contract"]
+SourceType = Literal["form", "image", "pdf", "contract", "audio"]
 
 
 @dataclass(frozen=True)
@@ -35,15 +35,20 @@ class Signal:
 class Snapshot:
     claim_id: str
     evidences: tuple[Evidence, ...]
-    repair_link: Literal["provisional", "unrelated", "unknown"]
+    repair_link: Literal["linked", "provisional", "unrelated", "unknown"]
     repair_evidence_ids: tuple[str, ...]
     issues: tuple[str, ...]
     signals: tuple[Signal, ...]
     ruleset_supported: bool
+    profile: Literal["fixture", "native_pdf", "ocr_pdf"] = "fixture"
+    # Claimant voice-note facts that contradict the form. They never change the fraud score.
+    statement_conflicts: tuple[str, ...] = ()
+    statement_date_unclear: bool = False
+    snapshot_id: str | None = None
 
     @property
     def score(self) -> float:
-        return round(min(1.0, sum(signal.contribution for signal in self.signals)), 4)
+        return round(min(1.0, sum((signal.contribution for signal in self.signals), 0.0)), 4)
 
 
 FRAUD_THRESHOLD = 0.65
@@ -81,6 +86,11 @@ def decide(snapshot: Snapshot) -> dict:
     elif not terms:
         reason = "missing_policy"
         explanation = "A reviewer must verify the policy before determining coverage."
+    elif event_type == "collision" and snapshot.repair_link == "linked" and "pre_incident_estimate" in signal_codes:
+        route, risk = "fraud_review", "high"
+        clause_ids = ("C-01", "C-04")
+        reason = "c04_linked_chronology_conflict"
+        explanation = "An estimate verified as belonging to this collision predates the reported incident."
     elif (
         event_type == "collision"
         and snapshot.repair_link == "provisional"
@@ -98,6 +108,16 @@ def decide(snapshot: Snapshot) -> dict:
         clause_ids = ("C-04",)
         reason = "risk_index_threshold"
         explanation = "The supported fraud signals reach the review threshold."
+    elif snapshot.statement_conflicts:
+        clause_ids = ("C-03",)
+        reason = "claimant_statement_conflict"
+        supporting_ids.append("ev-audio-statement")
+        explanation = "A reviewer must reconcile the claimant's voice note with the claim form before deciding."
+    elif snapshot.statement_date_unclear:
+        clause_ids = ("C-03",)
+        reason = "claimant_statement_date_unclear"
+        supporting_ids.append("ev-audio-statement")
+        explanation = "A reviewer must listen to the voice note to check the incident date."
     elif event_type == "mechanical_failure":
         route, decision, coverage_assessment, risk = (
             "automatic", "not_covered", "not_covered", "low"
@@ -117,7 +137,7 @@ def decide(snapshot: Snapshot) -> dict:
         reason = "ordinary_reconciliation_conflict"
         clause_ids = ("C-03",)
         explanation = "A reviewer must resolve a discrepancy in the submitted repair evidence."
-    elif snapshot.repair_link != "provisional":
+    elif snapshot.repair_link not in {"linked", "provisional"}:
         clause_ids = ("C-03",)
     else:
         route, decision, coverage_assessment, risk = "automatic", "covered", "covered", "low"
@@ -139,6 +159,7 @@ def decide(snapshot: Snapshot) -> dict:
 
     return {
         "claim_id": snapshot.claim_id,
+        **({"snapshot_id": snapshot.snapshot_id} if snapshot.snapshot_id is not None else {}),
         "decision": decision,
         "coverage_assessment": coverage_assessment,
         "coverage_context": {"date_in_force": date_in_force, "collision_line": collision_line},
@@ -164,5 +185,5 @@ def decide(snapshot: Snapshot) -> dict:
         "evidence_completeness": "sufficient" if route == "automatic" else "requires_review",
         "explanation": explanation,
         "needs_human_review": route != "automatic",
-        "profile": "fixture",
+        "profile": snapshot.profile,
     }

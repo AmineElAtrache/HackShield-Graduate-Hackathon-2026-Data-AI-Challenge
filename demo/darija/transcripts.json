@@ -1,0 +1,62 @@
+{
+  "language": "Moroccan Darija (ary-MA)",
+  "voice": "maromoya/piper-darija · darija_m1 medium v2 · 9fa37c6",
+  "samples": [
+    {
+      "claim_id": "CLM-SYN-001",
+      "role": "claimant",
+      "file": "001-claimant.wav",
+      "text": "مْلّي كُنْت كَنْوَقّف الطّوموبيل، تْضَرْبات لِيّا مْن الجَنْب. دِيفِي التّصْليح فيه أَلْف وتْمَنْمية وخَمْسين أورو.",
+      "english": "While I was parking, my car was hit on the side. The repair estimate is 1,850 euros."
+    },
+    {
+      "claim_id": "CLM-SYN-001",
+      "role": "assistant",
+      "file": "001-assistant.wav",
+      "text": "هاد الحادْثة داخْلة فالتّأْمين دْيالَك. مْن بَعْد ما نْقَصّو تْلَتْمية أورو، كَيْبْقى ليك أَلْف وخَمْسْمية وخَمْسين أورو.",
+      "english": "Your insurance covers this collision. After the 300-euro deductible, your payout is 1,550 euros."
+    },
+    {
+      "claim_id": "CLM-SYN-002",
+      "role": "claimant",
+      "file": "002-claimant.wav",
+      "text": "كُنْت غادي بْشْويّة وتْضَرْبات لِيّا الطّوموبيل مْن القُدّام. صِيفْطْت ليكُم التّصْويرة، والدِّيفِي ما زال ما عَنْديش.",
+      "english": "I was driving slowly and my car was hit in the front. I sent the photo. I still don't have the estimate."
+    },
+    {
+      "claim_id": "CLM-SYN-002",
+      "role": "assistant",
+      "file": "002-assistant.wav",
+      "text": "وْصْلاتْنا التّصْويرة. عافاك صيفْط لينا دِيفِي التّصْليح، باش يْقْدَر المْكَلّف بالمَلَفّ يْكَمّل المْراجَعة.",
+      "english": "We received the photo. Please send the repair estimate so the reviewer can finish examining the claim."
+    },
+    {
+      "claim_id": "CLM-SYN-003",
+      "role": "claimant",
+      "file": "003-claimant.wav",
+      "text": "نْهار خَمْسة وعِشْرين نُونْبَر، لْقيت الطّوموبيل مْضْروبة. على حْساب التّقْدير دْيالي، التّصْليح غادي يْكَلّف تْسْعود لاف وتْمَنْمية أورو.",
+      "english": "On 25 November I found the car damaged. By my estimate the repair will cost 9,800 euros."
+    },
+    {
+      "claim_id": "CLM-SYN-003",
+      "role": "assistant",
+      "file": "003-assistant.wav",
+      "text": "التّاريخ والمَبْلَغ اللّي فالدِّيفِي مُخْتَلْفين على اللّي صَرّحْتي بيهُم. المَلَفّ غادي يْراجْعو واحَد مْن الفَريق، قْبَل ما يْتّاخَد أيّ قَرار.",
+      "english": "The date and amount on the estimate differ from your declaration. A team member will review the file before a decision is made."
+    },
+    {
+      "claim_id": "CLM-SYN-004",
+      "role": "claimant",
+      "file": "004-claimant.wav",
+      "text": "الموطور حْبَس لِيّا بُوحْدو. ما ضْرَبْت والو، وما كانَت حَتّى شي كْسيدة.",
+      "english": "The engine stopped on its own. I didn't hit anything and there was no collision."
+    },
+    {
+      "claim_id": "CLM-SYN-004",
+      "role": "assistant",
+      "file": "004-assistant.wav",
+      "text": "على حْساب التّصْريح دْيالَك، هادا عْطَب فالموطور بْلا كْسيدة. هاد العْطَب ما داخْلْش فالتّغْطية دْيال العَقْد دْيالَك.",
+      "english": "Your declaration describes an engine failure without a collision. Your policy excludes that breakdown."
+    }
+  ]
+}

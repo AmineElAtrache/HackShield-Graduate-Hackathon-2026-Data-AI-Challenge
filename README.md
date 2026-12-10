@@ -1,75 +1,62 @@
-# VeriClaim Hackathon
+# VeriClaim · Team Innovators
 
-VeriClaim est un prototype de tri et d'arbitrage de sinistres d'assurance. Le systeme recoit un dossier de sinistre automobile et produit une decision traceable, un score de risque de fraude et un projet de lettre.
+VeriClaim is an automobile insurance claim prototype for HackShield Graduate Hackathon 2026, Data & AI. It reconciles a declaration, policy, repair PDF and photo, with optional French or Moroccan Darija voice notes. The saved decision cites the applicable policy and the source evidence. Evidence conflicts can hold payout and route a case to ordinary or fraud review.
 
-Ce depot est le kit de depart des equipes. Il contient le sujet, le perimetre recommande, les contrats d'echange, un dossier de demonstration et la grille d'evaluation.
+## Install and run locally
 
-## Demarrage rapide
+Install Python 3.12 or later, [uv](https://docs.astral.sh/uv/getting-started/installation/) and Node.js 20.9 or later with npm. Run these commands from the repository root in PowerShell.
 
-1. Lire [BRIEF.md](BRIEF.md), puis choisir un niveau d'ambition.
-2. Prendre connaissance du contrat [contracts/evidence-store.schema.json](contracts/evidence-store.schema.json).
-3. Executer la chaine sur [data/sample-claim](data/sample-claim/).
-4. Mesurer le resultat avec [EVALUATION.md](EVALUATION.md).
-5. Pour noter les equipes, suivre [EVALUATOR_GUIDE.md](EVALUATOR_GUIDE.md).
-6. Completer [SUBMISSION.md](SUBMISSION.md) avant la soutenance.
-7. Pour le workflow des branches et les acces directs, suivre [COLLABORATION.md](COLLABORATION.md).
-8. Pour les resultats et metriques a fournir, suivre [RESULTS_EXPECTATIONS.md](RESULTS_EXPECTATIONS.md).
+Start the API in one terminal.
 
-## Travail demande aux equipes
-
-Construire un prototype qui transforme un dossier de sinistre automobile en decision exploitable et verifiable.
-
-Le prototype doit au minimum :
-
-- recevoir et valider un dossier de sinistre ;
-- analyser au moins deux modalites, par exemple formulaire + image ou formulaire + document ;
-- produire des conclusions structurees dans l'EvidenceStore ;
-- rechercher les clauses pertinentes du contrat et citer les preuves utilisees ;
-- calculer un score de risque de fraude avec des signaux explicables ;
-- prendre une decision ou orienter le dossier vers une revue humaine ;
-- gerer au moins un fichier manquant, une information contradictoire ou une sortie invalide ;
-- fournir une demonstration, des tests et des mesures ;
-- documenter les choix techniques, les limites, la latence et le cout estime.
-
-Les equipes peuvent choisir le niveau de base, intermediaire ou avance decrit dans [BRIEF.md](BRIEF.md). Elles doivent privilegier une chaine complete et mesuree plutot qu'une couverture superficielle de toutes les modalites.
-
-## Dataset principal recommande
-
-Le projet recommande **VehiDE** pour l'analyse des dommages automobiles. Il contient environ 13 945 photos haute resolution et plus de 32 000 instances annotees. La page du dataset indique une licence Apache 2.0. Les instructions de telechargement reproductibles sont dans [data/vehide/README.md](data/vehide/README.md).
-
-Les images ne sont pas incluses dans GitHub en raison de leur taille ; chaque equipe les telecharge localement.
-
-Le pack de cas synthetiques inclut aussi des declarations, polices, clauses de contrat et resultats attendus pour tester le flux complet : [data/synthetic-dataset/README.md](data/synthetic-dataset/README.md).
-
-
-
-## Principes non negociables
-
-- Les donnees de demonstration sont synthetiques : ne jamais deposer de donnees personnelles reelles.
-- L'arbitre ne lit que l'EvidenceStore, jamais les pieces brutes.
-- Toute affirmation de decision doit citer un `evidence_id` existant.
-- Une sortie invalide doit etre rejetee explicitement et rester observable.
-- Les secrets restent dans un fichier `.env` local et ne sont jamais commites.
-
-## Structure
-
-```text
-BRIEF.md                 Sujet et objectifs
-ARCHITECTURE.md          Architecture cible et flux de demo
-DATASETS.md              Donnees autorisees et regles de confidentialite
-EVALUATION.md            Mesures et grille de notation
-SUBMISSION.md            Checklist de rendu des equipes
-EVALUATOR_GUIDE.md       Procedure de notation commune
-contracts/               Contrats JSON de l'interface entre agents
-data/sample-claim/       Dossier synthetique de demonstration
-data/synthetic-dataset/  Cas, polices et contrat synthetiques
-data/vehide/             Instructions pour le dataset image principal
+```powershell
+uv sync --locked
+$env:VERICLAIM_MODEL_MODE = "off"
+uv run --locked uvicorn src.vericlaim.api:app --host 127.0.0.1 --port 8000
 ```
 
-## Services optionnels
+Start the reviewer interface in a second terminal.
 
-Une implementation locale est acceptable. Les services suivants sont facultatifs : un fournisseur LLM, Supabase pour la persistance et Langfuse pour la tracabilite. Les equipes doivent documenter leurs choix et les limites de leur prototype.
+```powershell
+npm.cmd --prefix web ci
+npm.cmd --prefix web run dev
+```
 
-## Licence des donnees
+Open the [reviewer interface](http://127.0.0.1:3000) or [API docs](http://127.0.0.1:8000/docs). The CPU profile needs no model downloads or credentials. On Unix shells, use `export VERICLAIM_MODEL_MODE=off` and replace `npm.cmd` with `npm`. Scanned PDF OCR requires Tesseract. [Setup, live GPU adapter, optional models and isolated workers](SETUP.md)
 
-Chaque equipe doit verifier la licence des jeux de donnees externes utilises et l'indiquer dans sa presentation. Le dossier `data/sample-claim` est synthetique et fourni uniquement pour la demonstration.
+## Run the demonstration
+
+1. Select `CLM-SYN-001` in the dashboard. Upload the [synthetic photo](web/public/damage-sample.webp), [repair estimate](demo/estimate.pdf) and [matching vision replay](demo/vision-replay.json). The saved decision shows €1,550 and two clickable regions. The replay uses hand-authored annotations.
+2. Try the [blurred photo](demo/photo-low-quality.webp) and [its matching replay](demo/vision-low-quality.json) with the same PDF. The case goes to ordinary human review with payout held.
+3. Run `CLM-SYN-003` to inspect the material estimate date and amount conflicts. The fraud-review trigger fires at a displayed index of 0.60 and holds payout.
+4. Open a saved case to trace the decision back to the clauses and source evidence. The reviewer can request a replacement or clarification and inspect the subsequent evidence snapshot.
+
+[Portable replay (WebM)](demo/synthetic-replay.webm) · [Saved decision](demo/accepted-case.json) · [Presenter notes](results/DEMO.md)
+
+## Supplied cases and tests
+
+| Organizer case | Expected coverage and route | Verification |
+| --- | --- | --- |
+| `CLM-SYN-001` | Covered, automatic, €1,550 | C-01 and C-05 |
+| `CLM-SYN-002` | Undetermined, ordinary review | C-03, missing estimate |
+| `CLM-SYN-003` | Undetermined, fraud review | C-04, score 0.60, payout held |
+| `CLM-SYN-004` | Not covered, automatic | C-02, mechanical exclusion |
+
+```powershell
+uv run --locked python -m pytest -q
+uv run --locked python -m src.vericlaim.evaluate --verifier process --output data/raw/submission-fixtures.json
+npm.cmd --prefix web run build
+npm.cmd --prefix web run typecheck
+```
+
+The offline Docker evidence records 4/4 organizer routes, 3/3 degraded cases and 45/45 resolved citation references. All three decision profiles matched the four supplied cases and the 40 cases in the single-author scenario matrix. The matrix is a controlled regression cohort. [Offline Docker results](results/common.json) · [Submission branch rerun](results/submission-fixtures.json) · [Experimental protocol, comparison and limits](results/REPORT.md) · [Detector benchmarks](eval/vision/results/STATUS.md)
+
+## Implementation
+
+- FastAPI and Pydantic validate inputs and structured fields. SQLite stores evidence snapshots, decisions and review events. Native PDF text or OCR goes through field, source-span and amount checks.
+- A VehiDE-trained YOLOv8s-seg detector localizes candidate regions. Qwen3-VL can interpret the whole image and selected crops. Optional Muse Voice Transcribe supplies timed segments for statement reconciliation.
+- BM25 and multilingual E5-small retrieve policy excerpts. The application checks the applicability of retrieved clauses and falls back to the five starter clauses when needed.
+- An optional evidence-only Qwen or Muse proposal is checked by a deterministic verifier. Policy, payout, citations and review gates are enforced before publication. The Docker verifier operates offline.
+
+[Setup profiles](SETUP.md) · [EvidenceStore schema](contracts/evidence-store.schema.json) · [Dataset and artifact policy](DATASETS.md) · [Submission package](SUBMISSION.md)
+
+Place full videos, captions, and production assets under `demo/video/` locally. The organizers receive the PDF report separately from the source code.

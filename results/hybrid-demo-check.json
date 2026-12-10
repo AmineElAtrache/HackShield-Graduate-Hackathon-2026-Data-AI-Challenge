@@ -1,0 +1,92 @@
+{
+  "task": 7,
+  "status": "passed_solo_technical_walkthrough",
+  "rehearsal": "Solo technical walkthrough authorized by Mounim",
+  "presenter_slots_checked": [
+    "Amine",
+    "Mounim"
+  ],
+  "presenter_attendance": "No joint presenter rehearsal has been recorded.",
+  "source_revision": "bdf632bc7b46643cc179420346b67d78a2d165ba",
+  "browser": "Edge",
+  "hosted_model_calls": 0,
+  "regression_suite": {
+    "python_tests_passed": 229,
+    "python_tests_total": 229,
+    "subtests_passed": 10,
+    "subtests_total": 10,
+    "hosted_environment_cleared": true
+  },
+  "observations": [
+    {
+      "check": "Estimate, citations, verification and draft letter",
+      "passed": true,
+      "run_id": "bcc8f12e02d44cb8af10b91fb9a1823c",
+      "eligible_amount_cents": 155000,
+      "evidence_links_checked": 3
+    },
+    {
+      "check": "Portable photo replay",
+      "passed": true,
+      "regions_clicked": 2,
+      "linked_observations": 2
+    },
+    {
+      "check": "French C-03 date conflict",
+      "passed": true,
+      "run_id": "79c421decf2e422abc6a9c26ec4ad509",
+      "expected_route": "human_review",
+      "date_in_note": "2026-11-09",
+      "date_in_form": "2026-11-17",
+      "payout": null
+    },
+    {
+      "check": "Darija failure exposed for review",
+      "passed": true,
+      "run_id": "7fff896e958a4f82bfce8f56a81a5479",
+      "expected_conflict": "statement_date_conflict",
+      "observed_conflict": "statement_amount_conflict",
+      "payout": null,
+      "audit_event_visible": true
+    },
+    {
+      "check": "Fraud review and C-04",
+      "passed": true,
+      "run_id": "5462384ca7c24d9abe01b385bf374497",
+      "fraud_score": 0.6,
+      "material_signals": 2,
+      "payout": null
+    },
+    {
+      "check": "Retrieval benchmark and exclusion misses",
+      "passed": true,
+      "hybrid_recall_at_5_displayed": "0.708",
+      "queries_missing_expected_exclusions": 2,
+      "queries_with_exclusions": 14
+    },
+    {
+      "check": "Blurred photo and recorded estimate correction",
+      "passed": true,
+      "predecessor": "e4088d42b21541b18ce70230d06f4772",
+      "successor": "5f10f89fd4ce4932b993eeeaba63475c",
+      "final_route": "human_review",
+      "payout": null
+    },
+    {
+      "check": "Mismatched vision result rejected",
+      "passed": true,
+      "http_status": 422,
+      "error": "vision_image_mismatch"
+    }
+  ],
+  "browser_version": "158.0.4370.61",
+  "automated_walkthrough_elapsed_s": 27.672,
+  "planned_presentation_s": 300,
+  "command": "python -B data/raw/hybrid-validation/task7_demo.py",
+  "replayed_inputs": "Synthetic photo and estimate uploaded to an isolated local store. Saved French and Darija task 4 voice notes played from a copy of that store. The fraud fixture was evaluated locally.",
+  "known_release_findings": {
+    "darija_conflict": "The original 9 November audio still yielded statement_amount_conflict after Muse omitted the date and transcribed EUR 50. The flagged turn and the saved review observation are visible, payment is withheld.",
+    "benchmark_copy": "The benchmark page describes the 50-clause exhaustive reference as the fallback. The runtime on a retrieval miss sends the five starter clauses.",
+    "timing_scope": "The elapsed time measures browser actions and audio playback. The five-minute presenter schedule is a separate plan."
+  }
+}
