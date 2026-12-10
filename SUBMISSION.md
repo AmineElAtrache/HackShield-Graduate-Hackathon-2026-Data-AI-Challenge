@@ -46,3 +46,5 @@ Le parcours technique effectué en solo a validé **8/8 contrôles** dans Edge. 
 L'audit sur un export propre a reproduit les **4/4 dossiers organisateur**, les **3/3 cas dégradés** et les **45/45 références résolues**. Il détaille les preuves disponibles pour chaque critère public et les contrôles encore ouverts avant la remise. [Audit de livraison](results/RELEASE_AUDIT.md)
 
 La nouvelle validation a retrouvé les routes et conflits attendus sur **6/6 enregistrements originaux** et a lu les **10/10 segments affichés**. Les lectures concordantes de la note en darija ont retrouvé le 9 novembre 2026. Le dossier a été orienté en revue humaine sous C-03 avec paiement suspendu. Le montant transcrit de 50 € est resté signalé comme non confirmé. La page de benchmark distingue désormais la référence de 50 clauses et le repli sur cinq clauses. [Nouvelle validation](results/darija-release-check.json)
+
+Le dossier de passation décrit la vérification CPU sur un autre ordinateur, la décision attendue sur l'export vision et la remise des réponses à la revue en aveugle. [Passation à Amine](results/AMINE_HANDOFF.md)
