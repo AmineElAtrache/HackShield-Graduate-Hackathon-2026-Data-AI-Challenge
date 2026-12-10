@@ -253,6 +253,8 @@ curl.exe -s -F "claim_json=<demo/audio/claim-syn-001.json" -F "audio=@demo/audio
 
 The RTX rehearsal matched the expected route and conflict on 4 of 4 French notes and 1 of 2 Darija notes. On the Darija date-conflict recording, Muse returned three turns without a usable date. The saved decision approved €1,550 automatically. Preserve this recording when testing a fix. [Saved transcripts and decisions](results/hybrid-voice-notes.json)
 
+The retry used the same six WAV hashes. All six reached the expected routes, and all nine transcript turns played. Five of six had the expected conflict codes. On the 9 November Darija recording, Muse omitted the date and transcribed €50. The date turn went to the reviewer, and the claim held payment under C-03 with an amount conflict. [Retry evidence](results/hybrid-voice-notes-retry.json)
+
 The voice-note panel displays each recognized amount in its spoken currency. Dirham amounts get the informational issue `statement_currency_mismatch` on a euro claim. To compare those amounts, configure all three settings in the API process: `VERICLAIM_FX_MAD_PER_EUR` (positive MAD per EUR), `VERICLAIM_FX_RATE_DATE` (YYYY-MM-DD) and `VERICLAIM_FX_RATE_SOURCE`. The app records the supplied rate, date and source in the evidence and applies the existing euro conflict thresholds. Rial and a standalone `مليون` remain quoted speech with the issue `statement_amount_unit_ambiguous`.
 
 When the transcript describes an incident date in Darija but the extractor cannot read it, the reviewer can play the flagged turn and record the date they heard or mark it unclear. The observation appears in the review history. A date check by itself still leaves the case with the reviewer.
