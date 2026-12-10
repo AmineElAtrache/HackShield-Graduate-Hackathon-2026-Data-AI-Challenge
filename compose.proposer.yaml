@@ -1,8 +1,32 @@
 services:
+  relay-network:
+    image: vericlaim-relay-network:local
+    pull_policy: never
+    build:
+      context: .
+      dockerfile: Dockerfile.relay-network
+    environment:
+      OLLAMA_PORT: ${VERICLAIM_RELAY_OLLAMA_PORT:-11435}
+      VERICLAIM_RELAY_PROVIDER: ${VERICLAIM_RELAY_PROVIDER:-ollama}
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN]
+    security_opt: ["no-new-privileges:true"]
+    volumes: ["relay-egress:/run/egress"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    healthcheck:
+      test: ["CMD", "test", "-s", "/run/egress/provider.json"]
+      interval: 1s
+      timeout: 1s
+      retries: 20
   model-relay:
     image: vericlaim-proposer:local
     pull_policy: never
     command: ["relay"]
+    network_mode: "service:relay-network"
+    depends_on:
+      relay-network:
+        condition: service_healthy
     environment:
       OLLAMA_PORT: ${VERICLAIM_RELAY_OLLAMA_PORT:-11435}
       # "meta" forwards only validated proposal requests to api.meta.ai and adds the key.
@@ -14,8 +38,7 @@ services:
     user: "0:0"
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    volumes: ["model-socket:/run/provider"]
-    extra_hosts: ["host.docker.internal:host-gateway"]
+    volumes: ["model-socket:/run/provider", "relay-egress:/run/egress:ro"]
   proposer:
     image: vericlaim-proposer:local
     pull_policy: never
@@ -39,3 +62,4 @@ services:
     stdin_open: true
 volumes:
   model-socket:
+  relay-egress:

@@ -66,6 +66,10 @@ Upload through **Choose File** or send multipart data to `POST /api/claims/uploa
 
 Use at least one photo or estimate. A newly uploaded photo without a result is recorded as unavailable vision. The API checks the box geometry and photo dimensions. Its `X-Run-Id` response header identifies the saved claim at `GET /api/claims/{run_id}`. The saved response includes `photo.attachment_id` for the run-scoped image and `photo.vision` for the supplied result. The vision provider’s own IDs remain in the sidecar. [Contract examples](contracts/examples) · [VisionResult implementation](src/vericlaim/vision.py)
 
+The browser sends an `Idempotency-Key` on both intake endpoints. API clients can send one key per submission and reuse it after interruption. A completed retry returns the original run and attachment IDs. A duplicate still running returns HTTP 409 with `Retry-After`. Reusing the key for changed input also returns HTTP 409 and requires a new key.
+
+The separate `python -m src.vericlaim CLM-DEMO-001` smoke command exercises the original TXT and SVG bundle. The sample lacks verified policy effective dates, so its decision is held for review. New verified decisions expose an evidence snapshot ID in the API and claim detail.
+
 ## Enable the text model
 
 On the machine that will run the API, install and start Ollama, then pull the model once. The Python lockfile installs the client libraries. Ollama manages the weights.
@@ -105,6 +109,8 @@ The default verifier mode uses a separate local process. The container mode has 
 
 Use Docker Desktop with Linux containers. The text-only proposal worker has a read-only filesystem, a non-root user and a single socket to a relay for Ollama. The verifier runs independently. The API still performs document and contract calls locally. The following PowerShell commands use the RTX workstation's Ollama port. Set the two port settings to match if your service runs on a different port. Ollama must be reachable from Docker Desktop at `host.docker.internal` on that port.
 
+The relay starts only once the network sidecar has installed its IPv4 and IPv6 firewall rules. The sidecar resolves the selected provider at startup and allows TCP only to those IPv4 addresses and the provider port. The relay has no capability to change the rules. Restart the relay and sidecar when switching providers or refreshing the approved DNS addresses.
+
 ```powershell
 $env:VERICLAIM_MODEL_MODE = "local"
 $env:VERICLAIM_OLLAMA_MODEL = "qwen3.5:4b"
@@ -114,12 +120,12 @@ $env:VERICLAIM_RELAY_OLLAMA_PORT = "11435"
 $env:VERICLAIM_PROPOSER_MODE = "container"
 $env:VERICLAIM_VERIFIER_MODE = "container"
 docker compose -f compose.verifier.yaml build verifier
-docker compose -f compose.proposer.yaml build proposer
+docker compose -f compose.proposer.yaml build proposer relay-network
 docker compose -f compose.proposer.yaml up -d --no-build model-relay
 uv run --locked --group models uvicorn src.vericlaim.api:app --host 127.0.0.1 --port 8000
 ```
 
-In another terminal run the `--semantic verified` check above. Open its saved run at `GET /api/claims/{run_id}` to inspect the verification receipt, model-stage outcomes and content-free provider call records. Stop the relay after the demo with `docker compose -f compose.proposer.yaml stop model-relay`.
+In another terminal run the `--semantic verified` check above. Open its saved run at `GET /api/claims/{run_id}` to inspect the verification receipt, model-stage outcomes and content-free provider call records. Stop the relay after the demo with `docker compose -f compose.proposer.yaml stop model-relay relay-network`.
 
 ## Compare the deterministic and assisted APIs
 
@@ -204,7 +210,7 @@ For the isolated proposer, also set `$env:VERICLAIM_PROPOSER_MODE = "container"`
 
 ```powershell
 docker compose -f compose.verifier.yaml build verifier
-docker compose -f compose.proposer.yaml build proposer
+docker compose -f compose.proposer.yaml build proposer relay-network
 $env:VERICLAIM_RELAY_PROVIDER = "meta"
 docker compose -f compose.proposer.yaml up -d --no-build --force-recreate model-relay
 ```

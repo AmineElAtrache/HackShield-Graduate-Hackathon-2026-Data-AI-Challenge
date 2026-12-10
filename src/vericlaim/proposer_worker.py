@@ -5,8 +5,10 @@ from http.server import BaseHTTPRequestHandler
 import json
 import os
 from pathlib import Path
+import socket
 import socketserver
 import sys
+from time import monotonic
 
 from . import model_gateway
 from .model_proposal import (
@@ -17,11 +19,31 @@ from .verifier import STARTER_CONTRACT_SHA256, _restore_snapshot
 
 
 SOCKET_PATH = "/run/provider/chat.sock"
+EGRESS_PATH = Path("/run/egress/provider.json")
 MAX_CLAUSES = 10
 MAX_ENVELOPE = 48_000
 MAX_HOSTED_RESPONSE = 96_000
 META_HOST = "api.meta.ai"
 INSTRUCTIONS = PROPOSAL_INSTRUCTIONS + "\n" + CLAUSE_INSTRUCTIONS
+
+
+def _dial_provider(target, timeout, source_address):
+    """Dial a kernel-allowed address while HTTPS keeps the original hostname for TLS."""
+    config = json.loads(EGRESS_PATH.read_text(encoding="ascii"))
+    if target != (config["host"], config["port"]):
+        raise OSError("The provider differs from the active egress policy")
+    deadline = monotonic() + timeout
+    for address in config["addresses"]:
+        remaining = deadline - monotonic()
+        if remaining <= 0:
+            raise TimeoutError("Provider connection deadline elapsed")
+        try:
+            return socket.create_connection((address, target[1]), remaining, source_address)
+        except TimeoutError:
+            raise
+        except OSError:
+            continue
+    raise OSError("The provider could not be reached")
 
 
 def _worker_provider() -> model_gateway.Provider:
@@ -138,6 +160,7 @@ class ChatRelay(BaseHTTPRequestHandler):
                                                   timeout=model_gateway.CALL_BUDGET_SECONDS)
             path, headers, limit = "/api/chat", {}, MAX_ENVELOPE
         try:
+            provider._create_connection = _dial_provider
             provider.request("POST", path, body, {"Content-Type": "application/json", **headers})
             response = provider.getresponse()
             content = response.read(limit + 1)
@@ -151,7 +174,7 @@ class ChatRelay(BaseHTTPRequestHandler):
             self.wfile.write(content)
         except TimeoutError:
             self.send_error(504)
-        except (OSError, http.client.HTTPException):
+        except (OSError, ValueError, KeyError, http.client.HTTPException):
             self.send_error(502)
         finally:
             provider.close()
