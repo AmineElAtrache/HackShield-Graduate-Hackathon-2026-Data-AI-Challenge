@@ -1,0 +1,22 @@
+{
+  "workstation": "Mounim's Windows RTX 4060 laptop",
+  "tested_revision": "8e053773f0de0615830336cb3b7784098d950271",
+  "task_1": {
+    "status": "passed",
+    "checkout": "Clean detached worktree at the tested revision",
+    "included_innovators_tip": "cb027b247f8ceb5ead1db5db9eff65399b6dbb6d",
+    "python": "3.12.10",
+    "next_js": "16.5.1",
+    "commands": [
+      "uv sync --locked --group models --group retrieval",
+      "npm.cmd --prefix web ci",
+      "uv run --locked --group models --group retrieval pytest -q -rs",
+      "npm.cmd --prefix web run typecheck",
+      "npm.cmd --prefix web run build"
+    ],
+    "pytest_environment": "Hosted settings cleared in the test shell. Tesseract available on PATH.",
+    "python_tests": { "passed": 192, "total": 192, "subtests_passed": 10, "subtests_total": 10 },
+    "typescript_exit_code": 0,
+    "production_build_exit_code": 0
+  }
+}
