@@ -90,7 +90,7 @@ On the Darija conflict case, the initial transcript omitted the date and the cla
 
 ### Clause retrieval
 
-All three methods reproduced the reference top-five rankings on 42 of 42 frozen queries against the 50-clause policy. Recall@5 averages the fraction of relevant clauses retrieved per query. The benchmark page displayed hybrid Recall@5 as 0.708 in Edge. [Offline rerun and page check](hybrid-retrieval-check.json)
+All three methods reproduced the reference top-five rankings on 42 of 42 frozen queries against the 50-clause policy. Recall@5 averages the fraction of relevant clauses retrieved per query. The benchmark page displayed hybrid Recall@5 as 0.708 in Edge. The query builder was revised after the first measurement. The task 7 walkthrough flagged a wording issue. The page calls the exhaustive 50-clause reference the fallback, while live retrieval falls back to the five starter clauses. [Offline rerun and page check](hybrid-retrieval-check.json) · [Solo demo checks](hybrid-demo-check.json)
 
 | Method | Recall@5 | MRR@10 | Queries missing an expected exclusion in the top five |
 | --- | ---: | ---: | ---: |

@@ -15,4 +15,6 @@ The three profiles each matched 4 of 4 public claims and 40 of 40 synthetic matr
 
 For a private rehearsal with permission, Mounim's workstation holds a real-photo capture with three ML2 regions and two Qwen crop observations. It remains in human review. For the portable walkthrough use the bundled synthetic photo. If asked about correcting evidence, open the saved before-and-after review from the earlier rehearsal. [Vision measurements](../eval/vision/results/STATUS.md) · [Saved correction check](release-smoke.json)
 
-The joint rehearsal closes when both presenters run their sections, each explains one observed failure, and the team records the elapsed time and any issue to fix before submission.
+Mounim authorized a solo technical walkthrough for task 7. Edge passed 8 of 8 checks across both sections, including playback of the French date conflict and the unresolved Darija turn. The browser walkthrough took 27.672 seconds including audio playback. The schedule above gives both presenters five minutes to explain the evidence. The joint rehearsal still needs an elapsed time and one observed failure explained by each presenter. [Solo walkthrough evidence](hybrid-demo-check.json)
+
+At the Benchmark page, describe the 50-clause exhaustive run as the comparison reference. When deployed retrieval misses a required clause, the model receives the five starter clauses. The page currently labels the exhaustive comparison as the fallback. [Runtime fallback](../src/vericlaim/retrieval.py#L289)

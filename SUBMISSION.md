@@ -40,3 +40,5 @@ Muse Wonder 1.0 et Muse Voice Transcribe sont des services hébergés. Les tests
 
 **Périmètre du paquet.** La démonstration portable utilise les pièces synthétiques incluses. Les résultats chiffrés sur VehiDE sont disponibles dans le rapport. Une redistribution des photos d'évaluation ou du checkpoint ML2 exige une autorisation adaptée. Les médias privés de répétition et les poids restent sur le poste de test. [État des droits et vérifications](eval/vision/MVP_HANDOFF.md)
 
+
+Le parcours technique effectué en solo a validé **8/8 contrôles** dans Edge. La répétition à deux reste à consigner. Sur la page de benchmark, les 50 clauses constituent la référence exhaustive. En cas d'échec de la recherche sur un dossier, le profil hybride lit les cinq clauses de base. [Résultats de la répétition technique](results/hybrid-demo-check.json)
