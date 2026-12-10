@@ -59,4 +59,4 @@ The offline Docker evidence records 4/4 organizer routes, 3/3 degraded cases and
 
 [Setup profiles](SETUP.md) · [EvidenceStore schema](contracts/evidence-store.schema.json) · [Dataset and artifact policy](DATASETS.md) · [Submission package](SUBMISSION.md)
 
-Place full videos, captions, and production assets under `demo/video/` locally. The organizers receive the PDF report separately from the source code.
+Place full videos, captions, and production assets under `demo/video/` locally. The organizers receive the registration copy of the PDF separately. The public report and captioned film are in the submission folder. [Submission files](submission/README.md)

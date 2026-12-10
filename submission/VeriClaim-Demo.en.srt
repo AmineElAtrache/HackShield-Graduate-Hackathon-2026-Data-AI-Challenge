@@ -1,0 +1,170 @@
+1
+00:00:00,600 --> 00:00:04,752
+A car claim comes with a
+form, an estimate and photos.
+
+2
+00:00:05,660 --> 00:00:08,094
+Sometimes there is a voice note, too.
+
+3
+00:00:09,002 --> 00:00:11,600
+What if two pieces of evidence
+told different stories?
+
+4
+00:00:12,902 --> 00:00:17,489
+With VeriClaim, a reviewer can
+trace a decision back to its source.
+
+5
+00:00:18,539 --> 00:00:21,298
+Let’s follow a claim
+from intake to decision.
+
+6
+00:00:23,350 --> 00:00:28,025
+Our first claim: another car hit the
+claimant’s left door in a car park.
+
+7
+00:00:29,075 --> 00:00:31,886
+The claim form dates the
+accident to 17 November.
+
+8
+00:00:32,936 --> 00:00:37,870
+We attach the photo and its analysis,
+the repair estimate and the voice note.
+
+9
+00:00:38,920 --> 00:00:42,292
+We submit the claim. The
+results appear in the case file.
+
+10
+00:00:46,050 --> 00:00:49,536
+The detector found five
+regions in this photo.
+
+11
+00:00:50,586 --> 00:00:53,393
+Clicking a box shows the detector’s
+findings for that region.
+
+12
+00:00:54,443 --> 00:00:57,789
+The model suggested several
+descriptions for the same region.
+
+13
+00:00:58,839 --> 00:01:02,687
+None was retained. A reviewer
+still needs to confirm the repair.
+
+14
+00:01:05,800 --> 00:01:10,746
+The garage estimate has an
+extracted total of €1,850.
+
+15
+00:01:11,533 --> 00:01:15,665
+Its source reference
+points to page 1, line 8.
+
+16
+00:01:16,452 --> 00:01:19,300
+The reviewer can download
+the document to check it.
+
+17
+00:01:21,150 --> 00:01:22,987
+How does the evidence lead to a decision?
+
+18
+00:01:24,037 --> 00:01:27,943
+The system compares the form,
+estimate, photo and voice note.
+
+19
+00:01:28,993 --> 00:01:31,495
+It applies policy clauses to the
+facts supported by the evidence.
+
+20
+00:01:32,545 --> 00:01:36,179
+An independent verifier recomputes
+the decision and the payout.
+
+21
+00:01:40,600 --> 00:01:45,332
+Here is a replay of the same claim, using
+photo evidence that confirms the repairs.
+
+22
+00:01:46,131 --> 00:01:52,183
+The collision is covered. After the
+€300 deductible, the payout is €1,550.
+
+23
+00:01:52,982 --> 00:01:54,300
+The verification receipt confirms it.
+
+24
+00:01:56,100 --> 00:01:59,272
+Now change only the voice
+note. Listen to the date.
+
+25
+00:02:01,000 --> 00:02:05,650
+“The accident happened on 9
+November 2026 in the car park.”
+
+26
+00:02:06,717 --> 00:02:11,098
+The voice note says 9 November.
+The form says the 17th.
+
+27
+00:02:12,148 --> 00:02:15,437
+Payment is on hold. A
+reviewer takes over the claim.
+
+28
+00:02:16,487 --> 00:02:18,733
+They can replay the claimant’s exact words.
+
+29
+00:02:20,400 --> 00:02:23,650
+In another claim, the estimate
+predates the reported accident.
+
+30
+00:02:24,081 --> 00:02:27,707
+It lists €1,850, against
+€9,800 on the claim form.
+
+31
+00:02:28,138 --> 00:02:34,600
+The risk index is 0.60. Clause C-04
+triggers a fraud review. No payout.
+
+32
+00:02:35,300 --> 00:02:39,200
+[Darija] “The accident happened on
+9 November 2026 in the car park.”
+
+33
+00:02:39,550 --> 00:02:42,178
+Four expected decisions
+across four public claims.
+
+34
+00:02:42,815 --> 00:02:45,688
+Five out of six voice
+conflict checks matched.
+
+35
+00:02:46,325 --> 00:02:49,450
+The system missed the date
+in this Darija recording.
