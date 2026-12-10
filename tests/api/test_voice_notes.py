@@ -202,6 +202,7 @@ def test_fraud_route_keeps_priority_over_a_statement_conflict():
 
 @pytest.mark.parametrize("text,kind,value", [
     ("وقع لي حادث يوم سبعة عشر نونبر الفان وستة وعشرون", "incident_date", "2026-11-17"),
+    ("وقع لي حادث يوم سبعتاشر نونبر الفان وستة وعشرون", "incident_date", "2026-11-17"),
     ("وقع الحادث نهار تسعود نونبر ألفين وستة وعشرين", "incident_date", "2026-11-09"),
     ("الدوفي هو الف تمنمائة وخمسون يورو", "amount_cents", 185000),
     ("الدوفي ثلاثة آلاف وأربعمائة يورو", "amount_cents", 340000),
@@ -341,7 +342,8 @@ async def test_arabic_retry_uses_the_same_recording_and_confirms_cited_facts(
     calls = []
 
     def fake(**options):
-        readings = [primary, full, excerpt]
+        alternate_reading = {"turnId": 0, "startMs": 150, "endMs": 2000, "transcript": "الحادث وقع اليوم"}
+        readings = [primary, full, excerpt, alternate_reading]
         reading = readings[len(calls)]
         calls.append(options)
         return {"turns": [reading]}
@@ -363,7 +365,8 @@ async def test_arabic_retry_uses_the_same_recording_and_confirms_cited_facts(
     assert saved["decision"]["eligible_amount_cents"] == (None if held else 155000)
     assert saved["decision"]["fraud_score"] == 0
     assert saved["verification"]["status"] == "verified"
-    assert [call["request"]["languageBias"] for call in calls] == [["French", "Arabic"], ["Arabic"], ["Arabic"]]
+    assert [call["request"]["languageBias"] for call in calls] == [
+        ["French", "Arabic"], *([["Arabic"]] * (3 if flagged else 2))]
     assert calls[0]["content"] == calls[1]["content"] == original
     assert audio.validate_wav(calls[2]["content"]).duration_ms == audio.DATE_WINDOW_MS
     assert all("17" not in call["request"]["keywords"] and "9" not in call["request"]["keywords"] for call in calls)
@@ -376,6 +379,24 @@ async def test_arabic_retry_uses_the_same_recording_and_confirms_cited_facts(
         assert turn["start_ms"] == 1780 and turn["end_ms"] == 6680
     clip = await client.get(f"/api/claims/{run_id}/attachments/{saved['audio']['attachment_id']}")
     assert clip.content == original
+
+
+def test_arabic_alternate_window_corroborates_day_and_month_with_disputed_year():
+    def caption(text):
+        return audio.Transcript(status="transcribed", model=audio.ASR_MODEL, turns=[
+            audio.Turn(turn_id=0, start_ms=1980, end_ms=5700, text=text)])
+
+    original = caption("الحادث وقع اليوم")
+    recheck = audio.ArabicRecheck(0, caption("الحادث وقع يوم يناير الفين وستة وعشرون"),
+                                  caption("الحادث وقع يوم تسعة نونبر الفين وعشرون"),
+                                  caption("الحادث وقع يوم 9 نونبر 2026"))
+    evidence = audio.statement_evidence(original, "att-" + "a" * 32, incident_date=INCIDENT,
+                                        declared_amount_cents=DECLARED, incident_type="collision",
+                                        arabic_recheck=recheck)
+    date_fact, = evidence.attributes["facts"]
+    assert date_fact["value"] == "--11-09" and date_fact["corroborated"] is True
+    assert evidence.attributes["conflicts"] == ["statement_date_conflict"]
+    assert evidence.attributes["unclear_date_turn_ids"] == [0]
 
 
 def test_unreadable_date_holds_payment_without_inventing_a_conflict_or_modifying_fraud():

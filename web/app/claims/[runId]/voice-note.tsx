@@ -41,6 +41,12 @@ function factLabel(fact: StatementFact): string {
     const amount = `amount ${fact.currency ?? "EUR"} ${(Number(fact.value) / 100).toFixed(2)}`;
     return fact.corroborated === false ? `${amount} (unconfirmed)` : amount;
   }
+  if (fact.kind === "incident_date" && typeof fact.value === "string" && fact.value.startsWith("--")) {
+    const [month, day] = fact.value.slice(2).split("-").map(Number);
+    const date = new Date(Date.UTC(2000, month - 1, day));
+    const display = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", timeZone: "UTC" }).format(date);
+    return `incident date ${display} (year unconfirmed)`;
+  }
   return `${words(fact.kind)} ${words(String(fact.value))}`;
 }
 

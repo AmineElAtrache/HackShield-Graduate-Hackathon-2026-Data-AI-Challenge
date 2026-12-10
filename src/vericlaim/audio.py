@@ -85,6 +85,7 @@ class ArabicRecheck:
     turn_id: int
     full: Transcript
     window: Transcript
+    alternate_window: Transcript | None = None
 
 
 class ExchangeRate(BaseModel):
@@ -350,12 +351,12 @@ def statement_facts(turns: list[Turn]) -> list[StatementFact]:
     return _extract_statement(turns)[0]
 
 
-def _date_window(content: bytes, turn: Turn) -> tuple[bytes, int, int]:
+def _date_window(content: bytes, turn: Turn, padding_ms: int, limit_ms: int) -> tuple[bytes, int, int]:
     """Take a bounded excerpt and keep its position on the original timeline."""
     with wave.open(io.BytesIO(content), "rb") as source:
         rate = source.getframerate()
-        start_ms = max(0, turn.start_ms - DATE_WINDOW_PADDING_MS)
-        end_ms = min(turn.end_ms + DATE_WINDOW_PADDING_MS, start_ms + DATE_WINDOW_MS)
+        start_ms = max(0, turn.start_ms - padding_ms)
+        end_ms = min(turn.end_ms + padding_ms, start_ms + limit_ms)
         start_frame = min(source.getnframes(), start_ms * rate // 1000)
         end_frame = min(source.getnframes(), end_ms * rate // 1000)
         source.setpos(start_frame)
@@ -365,6 +366,33 @@ def _date_window(content: bytes, turn: Turn) -> tuple[bytes, int, int]:
         target.setparams((1, 2, rate, 0, "NONE", "not compressed"))
         target.writeframes(frames)
     return result.getvalue(), start_frame * 1000 // rate, (end_frame - start_frame) * 1000 // rate
+
+
+def _transcribe_date_window(content: bytes, turn: Turn, padding_ms: int, limit_ms: int) -> Transcript:
+    excerpt, offset, duration = _date_window(content, turn, padding_ms, limit_ms)
+    if not duration:
+        return Transcript(status="asr_invalid_response", model=ASR_MODEL)
+    transcript = _transcribe_pass(excerpt, ["Arabic"], ARABIC_DATE_HINTS)
+    transcript.turns = [
+        turn.model_copy(update={"start_ms": offset + turn.start_ms, "end_ms": offset + min(turn.end_ms, duration)})
+        for turn in transcript.turns if turn.start_ms < duration
+    ]
+    return transcript
+
+
+def _corroborated_date(readings: list[list[StatementFact]]) -> tuple[str | None, bool]:
+    """Agree on the day and month independently of any disagreement about the year."""
+    dates = [{str(fact.value) for fact in reading if fact.kind == "incident_date"} for reading in readings]
+    days = [{value[-5:] for value in reading} for reading in dates]
+    matched_days = {day for day in set().union(*days) if sum(day in reading for reading in days) >= 2}
+    if len(matched_days) != 1:
+        return None, False
+    day, = matched_days
+    full_dates = {value for value in set().union(*dates) if len(value) == 10 and value.endswith(day)}
+    matched_full = {value for value in full_dates if sum(value in reading for reading in dates) >= 2}
+    if len(matched_full) == 1:
+        return matched_full.pop(), False
+    return "--" + day, len(full_dates) > 1
 
 
 def recheck_arabic_statement(
@@ -384,44 +412,40 @@ def recheck_arabic_statement(
         return None
 
     full = _transcribe_pass(content, ["Arabic"], ARABIC_DATE_HINTS)
-    excerpt, offset, duration = _date_window(content, dated_turn)
-    window = Transcript(status="asr_invalid_response", model=ASR_MODEL)
-    if duration:
-        window = _transcribe_pass(excerpt, ["Arabic"], ARABIC_DATE_HINTS)
-        window.turns = [
-            turn.model_copy(update={"start_ms": offset + turn.start_ms, "end_ms": offset + min(turn.end_ms, duration)})
-            for turn in window.turns if turn.start_ms < duration
-        ]
-    return ArabicRecheck(dated_turn.turn_id, full, window)
+    window = _transcribe_date_window(content, dated_turn, DATE_WINDOW_PADDING_MS, DATE_WINDOW_MS)
+    candidate, _ = _corroborated_date([facts, statement_facts(full.turns), statement_facts(window.turns)])
+    alternate = None
+    if candidate is None:
+        alternate = _transcribe_date_window(content, dated_turn, padding_ms=500, limit_ms=4_900)
+    return ArabicRecheck(dated_turn.turn_id, full, window, alternate)
 
 
 def _confirmed_arabic_facts(
     turns: list[Turn], facts: list[StatementFact], recheck: ArabicRecheck, unclear: list[int],
 ) -> tuple[list[Turn], list[StatementFact], list[int]]:
     full = statement_facts(recheck.full.turns)
-    window = statement_facts(recheck.window.turns)
-    readings = [
-        {str(fact.value) for fact in reading if fact.kind == "incident_date"}
-        for reading in (facts, full, window)
-    ]
-    agreements = {value for value in set().union(*readings) if sum(value in reading for reading in readings) >= 2}
+    retry_sources = [(statement_facts(recheck.window.turns), recheck.window.turns),
+                     (full, recheck.full.turns)]
+    if recheck.alternate_window is not None:
+        retry_sources.insert(1, (statement_facts(recheck.alternate_window.turns), recheck.alternate_window.turns))
+    value, year_unclear = _corroborated_date([facts, *(reading for reading, _ in retry_sources)])
     confirmed = [fact for fact in facts if fact.kind != "incident_date"]
-    if len(agreements) == 1:
-        value = agreements.pop()
-        date_fact = next((fact for fact in facts if fact.kind == "incident_date" and fact.value == value), None)
-        if date_fact is None:
-            for candidate, source in ((window, recheck.window.turns), (full, recheck.full.turns)):
-                date_fact = next((fact for fact in candidate if fact.kind == "incident_date" and fact.value == value), None)
-                if date_fact is not None:
-                    turn = next(turn for turn in source if turn.turn_id == date_fact.turn_id)
-                    new_id = max(turn.turn_id for turn in turns) + 1
-                    turns = sorted([*turns, turn.model_copy(update={"turn_id": new_id})], key=lambda turn: turn.start_ms)
-                    date_fact = date_fact.model_copy(update={"turn_id": new_id})
-                    break
-        assert date_fact is not None
-        confirmed.insert(0, date_fact.model_copy(update={"corroborated": True}))
+    if value is not None:
+        date_fact, source = next(
+            (fact, source)
+            for reading, source in [(facts, turns), *retry_sources]
+            for fact in reading
+            if fact.kind == "incident_date"
+            and (fact.value == value or (value.startswith("--") and str(fact.value).endswith(value[2:])))
+        )
+        if source is not turns:
+            turn = next(turn for turn in source if turn.turn_id == date_fact.turn_id)
+            new_id = max(turn.turn_id for turn in turns) + 1
+            turns = sorted([*turns, turn.model_copy(update={"turn_id": new_id})], key=lambda turn: turn.start_ms)
+            date_fact = date_fact.model_copy(update={"turn_id": new_id})
+        confirmed.insert(0, date_fact.model_copy(update={"value": value, "corroborated": True}))
         unclear = [turn_id for turn_id in unclear if turn_id != recheck.turn_id]
-    else:
+    if value is None or year_unclear:
         unclear = sorted(set(unclear) | {recheck.turn_id})
 
     amounts = {(fact.currency, fact.value) for fact in full if fact.kind == "amount_cents"}
@@ -516,6 +540,8 @@ def statement_evidence(
                 "trigger_turn_id": arabic_recheck.turn_id,
                 "full": arabic_recheck.full.model_dump(mode="json"),
                 "date_window": arabic_recheck.window.model_dump(mode="json"),
+                **({"alternate_date_window": arabic_recheck.alternate_window.model_dump(mode="json")}
+                   if arabic_recheck.alternate_window else {}),
             }} if arabic_recheck else {}),
         },
         1.0 if transcript.status == "transcribed" else 0.0,
