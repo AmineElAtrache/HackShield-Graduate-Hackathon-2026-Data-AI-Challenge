@@ -26,6 +26,9 @@ function ObservationList({ observations }: { observations: VisionObservation[] }
 export default function PhotoEvidence({ claimPath, photo }: { claimPath: string; photo: PhotoAttachment }) {
   const { vision } = photo;
   const regions = vision?.status === "ok" ? vision.detections : [];
+  // Paint larger boxes first so they cannot cover smaller inspection targets.
+  const area = ({ bbox_xyxy: [x, y, u, v] }: VisionResult["detections"][number]) => (u - x) * (v - y);
+  const paintOrder = [...regions].sort((a, b) => area(b) - area(a));
   const observations = vision?.status === "ok" ? vision.semantic_observations : [];
   const imageNotes = observations.filter(({ region_index }) => region_index === null);
   const source = claimPath + "/attachments/" + encodeURIComponent(photo.attachment_id);
@@ -42,7 +45,7 @@ export default function PhotoEvidence({ claimPath, photo }: { claimPath: string;
       ) : null}
       <div className="vision-photo-frame">
         <Image src={source} alt="Vehicle photo attached to this claim" width={photo.width} height={photo.height} unoptimized />
-        {regions.map(({ region_index, damage_type, bbox_xyxy: [left, top, right, bottom] }) => (
+        {paintOrder.map(({ region_index, damage_type, bbox_xyxy: [left, top, right, bottom] }) => (
           <a
             key={region_index}
             className="vision-region"

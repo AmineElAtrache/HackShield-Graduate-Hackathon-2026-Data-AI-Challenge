@@ -114,7 +114,7 @@ th { background: #f0efff; }
   position: absolute; color: white; background: #5848ee26; border: 2px solid #b8afff;
   box-shadow: 0 0 0 1px #24134f; text-decoration: none;
 }
-.vision-region:hover, .vision-region:focus-visible { z-index: 1; background: #5848ee52; }
+.vision-region:hover, .vision-region:focus-visible { background: #5848ee52; }
 .vision-region span {
   position: absolute; top: 0; left: 0; padding: 0 5px;
   border-radius: 0 0 4px 0; background: #3926d4; color: white; font-size: 12px; font-weight: 700;
