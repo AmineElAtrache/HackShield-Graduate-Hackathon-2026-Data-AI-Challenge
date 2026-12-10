@@ -82,8 +82,8 @@ export default function BenchmarkPage() {
         <h2 id="retrieval-results">Clause retrieval</h2>
         <p>{retrievalReport.queries} labeled queries over a {retrievalReport.clauses}-clause synthetic policy. One
           author wrote the labels, and the query builder was revised once after the first measurement, so these
-          figures are optimistic. Sending every clause ({retrievalReport.methods.exhaustive.clauses_sent} clauses,
-          {" "}{retrievalReport.methods.exhaustive.context_chars.toLocaleString("en-GB")} characters) remains the fallback.</p>
+          figures are optimistic. The exhaustive comparison sends all {retrievalReport.methods.exhaustive.clauses_sent}
+          {" "}clauses. During claim evaluation, a retrieval miss sends the five starter clauses to the model.</p>
         <div className="table-wrap"><table>
           <thead><tr><th>Method</th><th>Recall@1</th><th>Recall@3</th><th>Recall@5</th><th>MRR@10</th>
             <th>Missed exclusions (top 5)</th><th>p50 latency</th></tr></thead>
