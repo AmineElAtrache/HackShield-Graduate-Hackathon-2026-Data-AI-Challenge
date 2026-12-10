@@ -20,6 +20,8 @@ Open the [review UI](http://127.0.0.1:3000) or [API docs](http://127.0.0.1:8000/
 
 ## Replay photo and PDF together on a CPU
 
+For the optional spoken-claim examples, use the [Darija WAVs and transcripts](demo/darija/README.md). Each case has a driver statement and a spoken response.
+
 The delivery includes matching files. For a CPU-only demonstration, set `$env:VERICLAIM_MODEL_MODE = "off"` in the API terminal before starting it. In the dashboard select `CLM-SYN-001` and upload all three files in one evaluation.
 
 | Photo | Estimate | Vision result | Expected saved case |
