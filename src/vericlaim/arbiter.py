@@ -111,7 +111,7 @@ def decide(snapshot: Snapshot) -> dict:
         clause_ids = ("C-03",)
         reason = "claimant_statement_date_unclear"
         supporting_ids.append("ev-audio-statement")
-        explanation = "A reviewer must listen to the cited turn to check the incident date."
+        explanation = "A reviewer must listen to the voice note to check the incident date."
     elif event_type == "mechanical_failure":
         route, decision, coverage_assessment, risk = (
             "automatic", "not_covered", "not_covered", "low"

@@ -93,13 +93,58 @@ def test_transcribe_sends_endpointing_request_and_keeps_turn_times(monkeypatch):
     assert [(t.turn_id, t.start_ms, t.end_ms) for t in transcript.turns] == [(0, 0, 10220), (1, 10700, 14380)]
 
 
-@pytest.mark.parametrize("body", [{"turns": [{"turnId": 0}]}, {"turns": [{"turnId": 0, "startMs": 9, "endMs": 1,
+@pytest.mark.parametrize("body", [{"turns": [], "transcript": ""}, {"turns": [{"turnId": 0}]}, {"turns": [{"turnId": 0, "startMs": 9, "endMs": 1,
                                                                          "transcript": "x"}]}, ["not", "a", "dict"]])
 def test_transcribe_marks_malformed_responses(monkeypatch, body):
     monkeypatch.setenv("VERICLAIM_ALLOW_HOSTED_AUDIO", "1")
     monkeypatch.setenv("META_API_KEY", "test-only-value")
     monkeypatch.setattr(audio, "_asr_post", lambda **_: body)
     assert audio.transcribe(wav_bytes()).status == "asr_invalid_response"
+
+
+def test_transcribe_retries_one_temporary_failure_with_the_original_wav(monkeypatch):
+    content = wav_bytes()
+    attempts = []
+
+    def fake(**options):
+        attempts.append(options["content"])
+        if len(attempts) == 1:
+            raise TimeoutError
+        return {"turns": CONSISTENT}
+
+    monkeypatch.setenv("VERICLAIM_ALLOW_HOSTED_AUDIO", "1")
+    monkeypatch.setenv("META_API_KEY", "test-only-value")
+    monkeypatch.setattr(audio, "_asr_post", fake)
+    assert audio.transcribe(content).status == "transcribed"
+    assert attempts == [content, content]
+
+
+@pytest.mark.anyio
+async def test_hosted_audio_timeout_holds_payment_and_serves_the_original_note(client, monkeypatch):
+    attempts = []
+
+    def timed_out(**options):
+        attempts.append(options["content"])
+        raise TimeoutError
+
+    monkeypatch.setenv("VERICLAIM_ALLOW_HOSTED_AUDIO", "1")
+    monkeypatch.setenv("META_API_KEY", "test-only-value")
+    monkeypatch.setattr(audio, "_asr_post", timed_out)
+    content = wav_bytes()
+    response = await client.post("/api/claims/upload", data={"claim_json": json.dumps({"fixture_id": "CLM-SYN-001"})},
+                                 files={"audio": ("note.wav", content, "audio/wav")})
+    result = response.raise_for_status().json()
+    d = result["decision"]
+    assert (d["route"], d["eligible_amount_cents"], d["fraud_score"]) == ("human_review", None, 0)
+    assert d["route_reasons"] == ["claimant_statement_date_unclear"]
+    assert {"C-03", "ev-audio-statement"} <= set(d["citations"])
+    assert "statement_asr_timeout" in result["evidence_store"]["consistency"]["issues"]
+    run_id = response.headers["X-Run-Id"]
+    saved = (await client.get(f"/api/claims/{run_id}")).raise_for_status().json()
+    assert saved["verification"]["status"] == "verified"
+    assert saved["review"]["status"] == "pending"
+    clip = await client.get(f"/api/claims/{run_id}/attachments/{saved['audio']['attachment_id']}")
+    assert clip.content == content and attempts == [content, content]
 
 
 def test_facts_cite_their_turn_and_spelled_numbers_are_read():

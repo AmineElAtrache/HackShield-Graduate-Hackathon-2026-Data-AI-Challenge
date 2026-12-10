@@ -161,7 +161,10 @@ def _asr_post(*, content: bytes, request: dict, api_key: str, timeout: float) ->
 def transcribe(content: bytes) -> Transcript:
     if not hosted_audio_allowed():
         return Transcript(status="asr_not_authorized", model=ASR_MODEL)
-    return _transcribe_pass(content, ["French", "Arabic"], ASR_KEYWORDS)
+    transcript = _transcribe_pass(content, ["French", "Arabic"], ASR_KEYWORDS)
+    if transcript.status in {"asr_timeout", "asr_unavailable"}:
+        return _transcribe_pass(content, ["French", "Arabic"], ASR_KEYWORDS)
+    return transcript
 
 
 def _transcribe_pass(content: bytes, languages: list[str], keywords: list[str]) -> Transcript:
@@ -186,7 +189,9 @@ def _transcribe_pass(content: bytes, languages: list[str], keywords: list[str]) 
         if not turns and isinstance(body.get("transcript"), str) and body["transcript"].strip():
             turns = [Turn(turn_id=0, start_ms=0, end_ms=int(body.get("audioDurationMs") or 0),
                           text=body["transcript"].strip())]
-        if len({turn.turn_id for turn in turns}) != len(turns) or any(turn.end_ms < turn.start_ms for turn in turns):
+        if (not any(turn.text for turn in turns)
+                or len({turn.turn_id for turn in turns}) != len(turns)
+                or any(turn.end_ms < turn.start_ms for turn in turns)):
             raise ValueError
         return Transcript(status="transcribed", model=ASR_MODEL,
                           duration_ms=body.get("audioDurationMs"), turns=turns)
@@ -503,6 +508,7 @@ def statement_evidence(
             "facts": [fact.model_dump(exclude_none=True) for fact in facts],
             "conflicts": conflicts,
             "unclear_date_turn_ids": unclear,
+            "requires_listening": transcript.status in {"asr_unavailable", "asr_timeout", "asr_invalid_response"},
             "issues": issues,
             "ambiguous_amount_units": ambiguous_amounts,
             **({"exchange_rate": exchange_rate.model_dump(mode="json")} if exchange_rate else {}),

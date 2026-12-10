@@ -140,7 +140,9 @@ export default function VoiceNote({
         }}
         onPause={() => setPlaying(null)}
       />
-      {status !== "transcribed" ? <p>Transcript unavailable · {words(status)}</p> : (
+      {status !== "transcribed" ? (
+        <p>Transcript unavailable · {words(status)}. Play the original recording to check what was said.</p>
+      ) : (
         <ol className="history">
           {turns.map((turn) => {
             const cited = facts.filter((fact) => fact.turn_id === turn.turn_id);

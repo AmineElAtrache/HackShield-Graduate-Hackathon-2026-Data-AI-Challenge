@@ -259,7 +259,7 @@ The voice-note panel displays each recognized amount in its spoken currency. Dir
 
 When the first transcript leaves a Darija incident date unclear or finds a date or amount conflict, the app asks the same Muse service for an Arabic-only reading of the original WAV and an excerpt of up to 5.2 seconds around the date turn. No claim-form date or amount is included in these requests. A date needs agreement from two readings. The source words are cited and the playback timestamp refers to the original file. An amount recovered from the original transcript is marked unconfirmed if the full Arabic reading does not corroborate it.
 
-If the date remains unclear, the reviewer can play the flagged turn and record the date they heard or mark it unclear. The observation is saved in review history. Recording it keeps the case with the reviewer.
+If the date remains unclear, the reviewer can play the flagged turn and record the date they heard or mark it unclear. The observation is saved in review history. Recording it keeps the case with the reviewer. A temporary transcription failure gets one retry. If enabled transcription still fails or returns no usable speech, the app holds payment for review and keeps the original WAV playable.
 
 The four French files use synthetic Windows speech. Regenerate them with `demo/audio/generate_tts.ps1`. The two Darija files use local Piper speech from the same manifest. With the [Darija voice and runtime](demo/darija/README.md#regenerate-locally) installed, run `python demo/darija/generate.py <model.onnx> demo/audio --voice-notes`. All six fixtures contain synthetic speech. Open each saved run, play each turn from the voice-note panel, and check the cited date, amount and route against the script.
 

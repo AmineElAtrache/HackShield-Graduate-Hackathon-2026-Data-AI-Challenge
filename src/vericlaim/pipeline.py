@@ -271,7 +271,7 @@ def _evaluate(
             issues.append(f"statement_{statement.attributes['status']}")
         issues.extend(conflicts)
         issues.extend(statement.attributes.get("issues", []))
-        if statement.attributes.get("unclear_date_turn_ids"):
+        if statement.attributes.get("unclear_date_turn_ids") or statement.attributes.get("requires_listening"):
             issues.append("statement_date_unclear")
 
     link, repair_ids, signals = _reconcile(claim, estimate, images, issues)
