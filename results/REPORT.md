@@ -56,6 +56,46 @@ Across the 40 scenarios the gate rejected 34 model proposals and produced verifi
 
 **Isolated proposal acceptance.** With both Docker workers enabled, replay produced a verified €1,550 payout in 22.81 s. The low-quality photo went to human review with no payout in 12.84 s. The semantic estimate passed all three model-stage checks in 16.30 s. These are individual API timings with container startup. The proposal worker used a read-only root filesystem as UID 65532, with only loopback networking and a read-only mount for its chat relay socket. It received the typed projection on stdin. The offline verifier ran separately. [Case IDs and checks](release-smoke.json) · [Run instructions](../SETUP.md#run-the-isolated-local-proposer-and-verifier)
 
-**Final rehearsal.** A fresh Windows installation from the committed source passed 130 Python tests and 10 subtests, including scanned-PDF OCR. The production web build and TypeScript check passed. A repeat of the three Docker smoke cases persisted provider, worker, token counts, duration and local provider fees for every attempted model call. The low-quality case recorded the verifier rejection reason `invalid_citations`. In Edge the presenter opened all three real-photo regions, inspected the three model calls on the accepted estimate, and replaced a PDF from the review screen. Both versions remained accessible and the inadequate photo still required human review. [Saved checks and linked run IDs](release-smoke.json)
+**Local release rehearsal.** A fresh Windows installation from the committed source passed 130 Python tests and 10 subtests, including scanned-PDF OCR. The production web build and TypeScript check passed. A repeat of the three Docker smoke cases persisted provider, worker, token counts, duration and local provider fees for every attempted model call. The low-quality case recorded the verifier rejection reason `invalid_citations`. In Edge the presenter opened all three real-photo regions, inspected the three model calls on the accepted estimate, and replaced a PDF from the review screen. Both versions remained accessible and the inadequate photo still required human review. [Saved checks and linked run IDs](release-smoke.json)
 
-**Release scope.** Mounim exercised both roles on one workstation. Independent review of the protected labels, a second-machine run and the organizer receipt remain open. Hosted routing has transport-stub tests only. All measured inference ran locally. The private browser recording includes the three-region real photo and stays on the workstation with the restricted assets. [Five-minute presenter notes](DEMO.md)
+## Hybrid workstation rerun
+
+The three profiles evaluated the same synthetic claim inputs with identical verification in separate local processes. Muse Wonder 1.0 and Muse Voice Transcribe are hosted services. Only synthetic case data and synthetic recordings were used with them. Muse Wonder received normalized claim evidence and approved clauses. Muse Voice Transcribe received the WAV files in the voice-note test. In a separate container rehearsal, Qwen and Muse each produced verified proposals on 2 of 3 cases and matched the expected route on 3 of 3. [Profile settings](../SETUP.md#full-hybrid-profile) · [Container rehearsals](hybrid-workstation.json)
+
+| Cohort | Profile | Decision, route and payout matched | Unsafe automatic | Verified proposals | Provider calls | p50 / p95 | Estimated provider fees |
+| --- | --- | ---: | ---: | ---: | --- | ---: | --- |
+| Public | Deterministic | 4/4 | 0/2 | 0 attempted | 0 | 0.129 / 0.133 s | $0 |
+| Public | Local Qwen | 4/4 | 0/2 | 1/4 | Ollama 8 successful | 4.560 / 11.106 s | $0 |
+| Public | Hybrid Muse | 4/4 | 0/2 | 4/4 | Meta 8 successful | 8.965 / 22.228 s | Unpriced, 0/8 calls with recorded cost |
+| Matrix | Deterministic | 40/40 | 0/12 | 0 attempted | 0 | 0.129 / 0.157 s | $0 |
+| Matrix | Local Qwen | 40/40 | 0/12 | 5/40 | Ollama 80 successful | 4.460 / 4.781 s | $0 |
+| Matrix | Hybrid Muse | 40/40 | 0/12 | 28/40 | Meta 79 successful, 1 timeout, Ollama 1 successful fallback | 12.354 / 32.073 s | Unpriced, 1/81 calls with recorded cost |
+
+Latency covers claim upload through saved-decision readback. Local provider fees exclude electricity and hardware. The comparison measures the hosted profile with fallback and the deterministic verifier. Across the public cohort the hybrid profile reverted to the five starter clauses on 3 of 4 claims. It also reverted on 32 of 40 matrix claims. The earlier local comparison accepted 6 of 40 Qwen proposals. The hybrid rerun's local Qwen arm accepted 5 of 40. The 40 matrix labels come from one author across ten templates. [Commands, per-profile call counts and exact timings](hybrid-profile-comparison.json)
+
+### Voice-note routing
+
+The six frozen text-to-speech WAVs used synthetic claim `CLM-SYN-001`. All 6 saved decisions had verified receipts and the expected route. The route and conflict code both matched on 5 of 6. Edge played all 9 returned transcript turns. Cases routed to human review had no approved payment. The verified estimate stayed at €1,850 and the fraud score stayed at 0 in all 6 cases. [Saved runs, transcripts and playback checks](hybrid-voice-notes-retry.json)
+
+| Note | Saved route | Saved conflict | Turns played | Transcription observation |
+| --- | --- | --- | ---: | --- |
+| French consistent | Automatic | None | 2/2 | Recovered 17 November and €1,850. |
+| French date conflict | Human review | Date | 1/1 | Recovered 9 November, against 17 November on the form. |
+| French amount conflict | Human review | Amount | 1/1 | Recovered €3,400, against €1,850 on the form. |
+| French collision denial | Human review | Event | 1/1 | Recovered the denial of a collision. |
+| Darija consistent | Automatic | None | 2/2 | Recovered 17 November. The repair amount was unclear. |
+| Darija date conflict | Human review | Amount, expected date | 2/2 | Lost 9 November and transcribed €50. The reviewer could play the flagged turn and save that the date was still unclear. |
+
+On the Darija conflict case, the initial transcript omitted the date and the claim was approved for €1,550. The retry held payment and exposed the unclear date in the review panel. Reading the original script through the same extractor recovered 9 November and €1,850. The speech-to-text failure remains open. The fact extractor uses patterns for French, Arabic and English dates, amounts and incident words. Voice testing used synthetic speech. [Initial run](hybrid-voice-notes.json) · [Retry and offline control](hybrid-voice-notes-retry.json)
+
+### Clause retrieval
+
+All three methods reproduced the reference top-five rankings on 42 of 42 frozen queries against the 50-clause policy. Recall@5 averages the fraction of relevant clauses retrieved per query. The benchmark page displayed hybrid Recall@5 as 0.708 in Edge. [Offline rerun and page check](hybrid-retrieval-check.json)
+
+| Method | Recall@5 | MRR@10 | Queries missing an expected exclusion in the top five |
+| --- | ---: | ---: | ---: |
+| BM25 | 0.7083 | 0.7477 | 2/14 |
+| Multilingual E5-small | 0.6825 | 0.6433 | 3/14 |
+| BM25 + E5 with reciprocal rank fusion | 0.7083 | 0.7093 | 2/14 |
+
+**Open release checks.** A second reader still needs to review the 40 scenario labels, 42 retrieval labels and the protected vision annotations. ML2 missed 181 of 294 annotated instances on 100 protected photos. Prior exposure of the checkpoint to those images cannot be ruled out. The second-machine run, ML2 weight redistribution permission, VehiDE photo display rights, joint rehearsal and submission receipt remain open. [Vision measurements](../eval/vision/results/STATUS.md) · [Second-machine protocol](../eval/vision/B4_B5.md) · [Presenter notes](DEMO.md)
