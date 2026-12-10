@@ -18,5 +18,20 @@
     "python_tests": { "passed": 192, "total": 192, "subtests_passed": 10, "subtests_total": 10 },
     "typescript_exit_code": 0,
     "production_build_exit_code": 0
+  },
+  "task_2": {
+    "status": "failed_at_proposer_build",
+    "verifier_build": {
+      "command": "docker compose -f compose.verifier.yaml build verifier",
+      "exit_code": 0
+    },
+    "proposer_build": {
+      "command": "docker compose -f compose.proposer.yaml build proposer",
+      "exit_code": 1,
+      "instruction": "Dockerfile.proposer:6",
+      "error": "failed to calculate checksum: /data/policy-corpus/auto-policy-extended.md: not found",
+      "diagnosis": "The policy Markdown is tracked in the tested commit. Dockerfile.proposer.dockerignore excludes the data directory from the build context."
+    },
+    "rehearsal": { "qwen": "not_run", "muse": "not_run" }
   }
 }
