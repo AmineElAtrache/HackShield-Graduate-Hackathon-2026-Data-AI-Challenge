@@ -21,7 +21,7 @@ def read(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def exercise(client, photo, result, estimate, *, mismatch=False):
+def exercise(client, photo, result, estimate, *, case):
     data = {
         "vision_json": result.model_dump_json(),
         "claim_json": json.dumps(
@@ -37,7 +37,7 @@ def exercise(client, photo, result, estimate, *, mismatch=False):
         "estimate": ("estimate.pdf", estimate.read_bytes(), "application/pdf"),
     }
     response = client.post("/api/claims/upload", data=data, files=files)
-    if mismatch:
+    if case == "mismatch":
         assert (
             response.status_code == 422
             and response.json()["detail"]["code"] == "vision_image_mismatch"
@@ -49,10 +49,21 @@ def exercise(client, photo, result, estimate, *, mismatch=False):
     saved = client.get(path).raise_for_status().json()
     assert saved["photo"]["vision"] == result.model_dump(mode="json")
     assert client.get(path + "/attachments/" + saved["photo"]["attachment_id"]).is_success
+    assert saved["verification"]["run_id"] == run_id
     assert saved["verification"]["decision_sha256"] == canonical_digest(saved["decision"])
     assert saved["verification"]["status"] == "verified"
-    if result.status == "low_quality":
-        assert saved["decision"]["route"] == "human_review"
+    assert saved["decision"]["route"] == "human_review"
+    assert saved["decision"]["eligible_amount_cents"] is None
+    if case == "degraded":
+        assert result.profile == "live" and result.status == "low_quality"
+        assert not result.detections and not result.semantic_observations
+    else:
+        assert result.profile == case and result.status == "ok"
+        assert {hit.region_index for hit in result.detections} == {0, 1, 2}
+        assert sorted(
+            obs.region_index for obs in result.semantic_observations if obs.strategy == "targeted_crop"
+        ) == [0, 1]
+        assert len(result.semantic_observations) == 2
     return {
         "run_id": run_id,
         "profile": result.profile,
@@ -113,7 +124,12 @@ def main():
             result = VisionResult.model_validate_json(sidecar.read_bytes())
             image = folder / "degraded.jpg" if name in ("degraded", "mismatch") else photo
             estimate = folder / ("estimate-semantic.pdf" if args.assisted else "estimate.pdf")
-            cases[name] = exercise(client, image, result, estimate, mismatch=name == "mismatch")
+            cases[name] = exercise(client, image, result, estimate, case=name)
+            if args.assisted:
+                stages = cases[name]["stages"] or {}
+                assert {"document", "proposal", "contract"} <= stages.keys(), (
+                    "The assisted rehearsal requires all three text-model stage outcomes."
+                )
     filename = "assisted.json" if args.assisted else "uploads.json"
     (folder.parent / filename).write_text(json.dumps(cases, indent=2))
     print(json.dumps(cases))

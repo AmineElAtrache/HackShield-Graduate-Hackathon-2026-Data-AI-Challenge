@@ -15,7 +15,9 @@ The exporter selects up to 24 highest-confidence regions and preserves the numer
 3. Run the commands below from the repository root. The smoke program defaults to the live/replay traces in `data/raw/vision/demo`. Pass `--trace-dir` to select a separate rehearsal directory. It creates a 32-pixel degraded image and sends a different photo against the live hash for the rejection check. For the browser and dataset audit use a separate Python environment with Playwright, Pillow, ImageHash, OpenCV, and scikit-learn, plus an installed Edge browser. The geometry test uses the detector environment.
 
 ```powershell
-.venv/Scripts/python -m pytest -q
+.venv/Scripts/python -m pytest -q -rs
+npm.cmd --prefix web run build
+npm.cmd --prefix web run typecheck
 .venv/Scripts/python eval/vision/mvp_smoke.py
 data/raw/integration-check/Scripts/python eval/vision/mvp_ui.py
 .venv/Scripts/python eval/vision/mvp_smoke.py --api http://127.0.0.1:18201 --assisted
@@ -28,8 +30,24 @@ Open `/claims/<run_id>` on the reviewer UI using the IDs in `data/raw/mvp-integr
 
 ## Local acceptance evidence
 
-- Live and replay each produced three regions and two crop observations. All six region clicks navigated to the correct details, including the small region partially covered by the large box. Both model disagreements survived export. The degraded input displayed a low-quality status with zero region links. All three saved decisions had verified receipts and routed to human review. The altered photo was rejected with HTTP 422 and `vision_image_mismatch`. The fresh GPU hybrid took 65.0 seconds end to end on this rehearsal, including 58.3 seconds in the optional semantic stage. The frozen detector benchmark reports warm latency separately.
-- The assisted endpoint used the local text model. The first run rejected the semantic span, contract grounding and proposal clauses. The fresh-inference repeat recorded a document timeout, rejected contract grounding and rejected proposal verification. Both runs saved a verified human-review decision.
+The Windows Python suite passed all 109 tests and 10 subtests with zero skips. The scanned-PDF test ran real English OCR using Tesseract 5.5.5 and checked the extracted amount and page citations. Both the production Next.js build and the TypeScript check passed. On Mounim's laptop the OCR runtime is installed privately under the ignored project data directory. These commands reproduce the Python run from the repository root in one PowerShell session.
+
+```powershell
+$ocrRoot = (Resolve-Path data/raw/mvp-integration/ocr-runtime).Path
+$env:VERICLAIM_TESSERACT = Join-Path $ocrRoot Library/bin/tesseract.exe
+$env:TESSDATA_PREFIX = Join-Path $ocrRoot share/tessdata
+.venv/Scripts/python -m pytest -q -rs
+```
+
+The synthetic baseline smoke passed replay, degraded-photo and semantic-fallback cases. On the assisted endpoint, replay and degraded-photo cases passed. For the synthetic semantic estimate, Qwen validated the document. Its proposal returned `proposal_clause_mismatch` and its contract assessment returned `grounding_rejected`. The app saved the verified baseline payout of EUR 1,550. The strict semantic acceptance test failed both model-stage checks. The following commands reproduce the synthetic checks independently of the real-photo test.
+
+```powershell
+.venv/Scripts/python -m src.vericlaim.vision_smoke --api http://127.0.0.1:18200 --semantic fallback --output-dir data/raw/mvp-integration/smoke-baseline
+.venv/Scripts/python -m src.vericlaim.vision_smoke --api http://127.0.0.1:18201 --semantic verified --output-dir data/raw/mvp-integration/smoke-assisted
+```
+
+- Live and replay each produced three regions and two crop observations. All six region clicks navigated to the correct details, including the small region partially covered by the large box. Both model disagreements survived export. The degraded input displayed a low-quality status with zero region links. All three saved decisions had verified receipts and routed to human review without a payout. The altered photo was rejected with HTTP 422 and `vision_image_mismatch`. The latest end-to-end hybrid run took 69.42 seconds on the RTX 4060. DirectML detector inference took 87.6 ms and the optional Qwen vision stage took 63.16 seconds. The frozen detector benchmark reports warm latency separately.
+- The assisted endpoint used the local text model. On the latest real-photo case, its document, proposal and contract stages reported `semantic_span_mismatch`, `proposal_clause_mismatch` and `grounding_rejected`, respectively. An earlier run also recorded a document timeout. The app saved a verified human-review decision for each real-photo case.
 - The 64-bit pHash audit checked every one of the 10,000 cross-split pairs. The smallest Hamming distance was 12, above the candidate threshold of 8. This screen cannot establish vehicle identity or upstream training independence. All 17 scikit-learn comparisons reproduced the recorded true positives, false positives, false negatives and micro-F1. [Validation results](results/integration-validation.json)
 - The calibration used every fifth development photo starting at ID 1, visually reviewed by the assistant. The twenty originals showed visible scene detail; the night scene at ID 76 has limited damage context. Each original contributed blur, dark and bright controlled variants. Ten source photos were used for fitting and ten for checking; all derivatives of a source stayed together. Existing cutoffs (Laplacian variance below 2 and luminance-tail fraction above .98) tied for best on the fit set and reached balanced accuracy 1.0 on these controlled check sets. This supports retaining the frozen severe-degradation gate. Natural borderline blur and low-light examples still need human labels.
 - All eight EXIF orientations passed a raster-based test with an asymmetric marker and rectangular source, 640-pixel letterboxing, detector coordinate inversion and normalized display mapping. Maximum error was 0.56 pixels or less. [Geometry results](results/geometry-roundtrip.json)
