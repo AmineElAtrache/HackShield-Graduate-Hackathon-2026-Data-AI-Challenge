@@ -1,0 +1,301 @@
+{
+  "task": 4,
+  "status": "failed_darija_date_conflict",
+  "tested_revision": "9489237",
+  "local_commands": [
+    "python -B data/raw/hybrid-validation/task4_notes.py fr-FR",
+    "python -B data/raw/hybrid-validation/task4_notes.py ar-MA"
+  ],
+  "reproduce_failed_upload": "curl.exe --fail-with-body -F \"claim_json=<demo/audio/claim-syn-001.json\" -F \"audio=@demo/audio/vn-001-date-conflict-ar.wav;type=audio/wav\" http://127.0.0.1:8002/api/claims/upload",
+  "error": "Saved claim integrity gate failed for vn-001-date-conflict-ar.wav",
+  "exit_code": 1,
+  "diagnosis": {
+    "french": "All four transcripts match the scripts after case and punctuation normalization. All four saved decisions have the expected route and conflicts.",
+    "darija_consistent": "The transcription spells out the date and amount and changes some wording. Only the collision was extracted. The route still matched.",
+    "darija_date_conflict": "The returned transcript omits 9 November and garbles the amount. Only the collision was extracted. The route was automatic and the approved amount was 155000 cents. The three playback checks for this note were skipped when the decision check failed.",
+    "offline_control": "Applied statement_facts and statement_conflicts to both original Darija scripts and both saved Muse transcripts against the same form. Both original scripts yielded the intended dates and 185000 cents, and only the 9 November script produced statement_date_conflict. Neither saved transcript yielded a date or amount."
+  },
+  "provider": "muse-voice-transcribe-1.0",
+  "baseline_eligible_amount_cents": 155000,
+  "baseline_fraud_score": 0.0,
+  "required_behavior": "An otherwise covered claim with a statement conflict enters C-03 human review. Approved payment is null during review, the estimate remains evidence, and the fraud score is unchanged.",
+  "scripts_planned": 6,
+  "scripts_uploaded": 6,
+  "observations": [
+    {
+      "file": "vn-001-consistent-fr.wav",
+      "language": "fr-FR",
+      "recording_source": "tts",
+      "run_id": "b2c1b98b6a254b2f84b543d94b6a8da5",
+      "wav_sha256": "f44b8835a61c0f2c59ec78553fa918ff2996953e518f1acea9e39b25815b815a",
+      "expected_route": "automatic",
+      "route": "automatic",
+      "expected_conflicts": [],
+      "conflicts": [],
+      "expected_approved_amount_cents": 155000,
+      "approved_amount_cents": 155000,
+      "estimate_cents": 185000,
+      "fraud_score": 0.0,
+      "receipt_verified": true,
+      "original_wav_served": true,
+      "audio_duration_ms": 14854,
+      "transcription_status": "transcribed",
+      "transcript": "Bonjour. J'ai eu un accident le 17 novembre 2026 en me garant. Une voiture a heurté ma portière gauche. Le devis du garage est de 1850 euros.",
+      "matches_after_case_and_punctuation_normalization": true,
+      "facts": [
+        {
+          "kind": "incident_date",
+          "value": "2026-11-17",
+          "turn_id": 0
+        },
+        {
+          "kind": "amount_cents",
+          "value": 185000,
+          "turn_id": 0
+        },
+        {
+          "kind": "event_type",
+          "value": "collision",
+          "turn_id": 0
+        }
+      ],
+      "turns": [
+        {
+          "turn_id": 0,
+          "start_ms": 0,
+          "end_ms": 14380
+        }
+      ],
+      "turns_verified_in_reviewer_ui": 1
+    },
+    {
+      "file": "vn-001-date-conflict-fr.wav",
+      "language": "fr-FR",
+      "recording_source": "tts",
+      "run_id": "88dd43351df44e308c2a1bc10de31695",
+      "wav_sha256": "305bf0958b4c85a72fcca05d6940b8aaf542cc2c21ce90d60cc18f8422fa169c",
+      "expected_route": "human_review",
+      "route": "human_review",
+      "expected_conflicts": [
+        "statement_date_conflict"
+      ],
+      "conflicts": [
+        "statement_date_conflict"
+      ],
+      "expected_approved_amount_cents": null,
+      "approved_amount_cents": null,
+      "estimate_cents": 185000,
+      "fraud_score": 0.0,
+      "receipt_verified": true,
+      "original_wav_served": true,
+      "audio_duration_ms": 14497,
+      "transcription_status": "transcribed",
+      "transcript": "Bonjour, l'accident a eu lieu le 9 novembre 2026 sur le parking. Une voiture a heurté ma portière gauche. Le devis est de 1850 euros.",
+      "matches_after_case_and_punctuation_normalization": true,
+      "facts": [
+        {
+          "kind": "incident_date",
+          "value": "2026-11-09",
+          "turn_id": 0
+        },
+        {
+          "kind": "amount_cents",
+          "value": 185000,
+          "turn_id": 0
+        },
+        {
+          "kind": "event_type",
+          "value": "collision",
+          "turn_id": 0
+        }
+      ],
+      "turns": [
+        {
+          "turn_id": 0,
+          "start_ms": 0,
+          "end_ms": 14060
+        }
+      ],
+      "turns_verified_in_reviewer_ui": 1
+    },
+    {
+      "file": "vn-001-amount-conflict-fr.wav",
+      "language": "fr-FR",
+      "recording_source": "tts",
+      "run_id": "9125d98de80f4fa793bb598325062926",
+      "wav_sha256": "4f8240f2c893eae2668a6e54f48d27b1352fff6531df0a63315b7553969a5874",
+      "expected_route": "human_review",
+      "route": "human_review",
+      "expected_conflicts": [
+        "statement_amount_conflict"
+      ],
+      "conflicts": [
+        "statement_amount_conflict"
+      ],
+      "expected_approved_amount_cents": null,
+      "approved_amount_cents": null,
+      "estimate_cents": 185000,
+      "fraud_score": 0.0,
+      "receipt_verified": true,
+      "original_wav_served": true,
+      "audio_duration_ms": 12406,
+      "transcription_status": "transcribed",
+      "transcript": "Bonjour. J'ai eu un accident le 17 novembre 2026 en me garant. Le garage m'a dit que la réparation coûtera 3400 euros.",
+      "matches_after_case_and_punctuation_normalization": true,
+      "facts": [
+        {
+          "kind": "incident_date",
+          "value": "2026-11-17",
+          "turn_id": 0
+        },
+        {
+          "kind": "amount_cents",
+          "value": 340000,
+          "turn_id": 0
+        }
+      ],
+      "turns": [
+        {
+          "turn_id": 0,
+          "start_ms": 0,
+          "end_ms": 11980
+        }
+      ],
+      "turns_verified_in_reviewer_ui": 1
+    },
+    {
+      "file": "vn-001-no-collision-fr.wav",
+      "language": "fr-FR",
+      "recording_source": "tts",
+      "run_id": "cc4b81121abf4d2fa62d6ee9dbd0dc9b",
+      "wav_sha256": "f231f4dc0cf5e749c1f676edbacd9dbab3bc4a861aa551e850e17300b3277554",
+      "expected_route": "human_review",
+      "route": "human_review",
+      "expected_conflicts": [
+        "statement_event_conflict"
+      ],
+      "conflicts": [
+        "statement_event_conflict"
+      ],
+      "expected_approved_amount_cents": null,
+      "approved_amount_cents": null,
+      "estimate_cents": 185000,
+      "fraud_score": 0.0,
+      "receipt_verified": true,
+      "original_wav_served": true,
+      "audio_duration_ms": 10981,
+      "transcription_status": "transcribed",
+      "transcript": "Bonjour, en fait il n'y a pas eu de collision. Le moteur est tombé en panne le 17 novembre 2026 sur le parking.",
+      "matches_after_case_and_punctuation_normalization": true,
+      "facts": [
+        {
+          "kind": "incident_date",
+          "value": "2026-11-17",
+          "turn_id": 0
+        },
+        {
+          "kind": "event_type",
+          "value": "no_collision",
+          "turn_id": 0
+        }
+      ],
+      "turns": [
+        {
+          "turn_id": 0,
+          "start_ms": 0,
+          "end_ms": 10540
+        }
+      ],
+      "turns_verified_in_reviewer_ui": 1
+    },
+    {
+      "file": "vn-001-consistent-ar.wav",
+      "language": "ar-MA",
+      "recording_source": "piper-tts",
+      "run_id": "98cc2ee9410743b88de31698a4d99f71",
+      "wav_sha256": "5c1d179084111477d3f77bc31429cc1542927dad51382722823e309d8a2b5aa8",
+      "expected_route": "automatic",
+      "route": "automatic",
+      "expected_conflicts": [],
+      "conflicts": [],
+      "expected_approved_amount_cents": 155000,
+      "approved_amount_cents": 155000,
+      "estimate_cents": 185000,
+      "fraud_score": 0.0,
+      "receipt_verified": true,
+      "original_wav_served": true,
+      "audio_duration_ms": 13870,
+      "transcription_status": "transcribed",
+      "transcript": "السلام عليكم وقع لي حادث يوم سبعة عشر نونبر الفان وستة وعشرون فاش كنت كنركب بوموبيل صدمات بوموبيل اخر الباب اليسر الدوفي ديال الكراج هو الف تمنمائة وخمسون يورو",
+      "matches_after_case_and_punctuation_normalization": false,
+      "facts": [
+        {
+          "kind": "event_type",
+          "value": "collision",
+          "turn_id": 1
+        }
+      ],
+      "turns": [
+        {
+          "turn_id": 0,
+          "start_ms": 0,
+          "end_ms": 1180
+        },
+        {
+          "turn_id": 1,
+          "start_ms": 1740,
+          "end_ms": 13420
+        }
+      ],
+      "turns_verified_in_reviewer_ui": 2
+    },
+    {
+      "file": "vn-001-date-conflict-ar.wav",
+      "language": "ar-MA",
+      "recording_source": "piper-tts",
+      "run_id": "5528f5c1e136458e80cd80d94a1edc90",
+      "wav_sha256": "0364cb2cae859019ba3a5ee7d82007cae78e2aeca3b4dbff6c323b5bcb120812",
+      "expected_route": "human_review",
+      "route": "automatic",
+      "expected_conflicts": [
+        "statement_date_conflict"
+      ],
+      "conflicts": [],
+      "expected_approved_amount_cents": null,
+      "approved_amount_cents": 155000,
+      "estimate_cents": 185000,
+      "fraud_score": 0.0,
+      "receipt_verified": true,
+      "original_wav_served": true,
+      "audio_duration_ms": 12511,
+      "transcription_status": "transcribed",
+      "transcript": "السلام عليكم الحادث وقع اليوم صباحا وين ضرب 26 في الدار صدمة طوموبيل وخرب الباب اليسر الدوفة هو والتامان وخمسون يورو",
+      "matches_after_case_and_punctuation_normalization": false,
+      "facts": [
+        {
+          "kind": "event_type",
+          "value": "collision",
+          "turn_id": 2
+        }
+      ],
+      "turns": [
+        {
+          "turn_id": 0,
+          "start_ms": 60,
+          "end_ms": 1260
+        },
+        {
+          "turn_id": 1,
+          "start_ms": 1980,
+          "end_ms": 5660
+        },
+        {
+          "turn_id": 2,
+          "start_ms": 6380,
+          "end_ms": 12060
+        }
+      ],
+      "turns_verified_in_reviewer_ui": 0
+    }
+  ]
+}

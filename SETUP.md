@@ -171,7 +171,7 @@ This profile adds three integrations. The deterministic engine and the offline v
 
 - **Hosted reasoning.** Muse Wonder 1.0 runs the contract and proposal stages. Local Qwen3.5-4B keeps document extraction and is the fallback on a hosted timeout, outage or exhausted call budget.
 - **Clause retrieval.** BM25, multilingual E5-small and reciprocal rank fusion pick the policy excerpts the model reads. If retrieval misses a starter clause the engine cites, the model reads the five starter clauses instead.
-- **Voice notes.** Muse Voice Transcribe turns a WAV voice note into timestamped claimant statements. A date, amount or event that contradicts the claim form sends the claim to human review. The payout and fraud score do not change.
+- **Voice notes.** Muse Voice Transcribe turns a WAV voice note into timestamped claimant statements. A date, amount or event that contradicts an otherwise eligible claim sends it to human review under C-03. The API withholds payment (`eligible_amount_cents: null`) until review. The verified estimate stays in the evidence record, and the fraud score stays unchanged.
 
 Send synthetic claims and synthetic recordings only. Keep `META_API_KEY` in the shell or in a gitignored `.env` file, never in a tracked file.
 
@@ -248,6 +248,10 @@ curl.exe -s -F "claim_json=<demo/audio/claim-syn-001.json" -F "audio=@demo/audio
 | `vn-001-date-conflict-fr.wav` | human review | statement date conflict |
 | `vn-001-amount-conflict-fr.wav` | human review | statement amount conflict |
 | `vn-001-no-collision-fr.wav` | human review | statement event conflict |
+| `vn-001-consistent-ar.wav` | automatic | none |
+| `vn-001-date-conflict-ar.wav` | human review | statement date conflict |
+
+The RTX rehearsal matched the expected route and conflict on 4 of 4 French notes and 1 of 2 Darija notes. On the Darija date-conflict recording, Muse returned three turns without a usable date. The saved decision approved €1,550 automatically. Preserve this recording when testing a fix. [Saved transcripts and decisions](results/hybrid-voice-notes.json)
 
 The four French files use synthetic Windows speech. Regenerate them with `demo/audio/generate_tts.ps1`. The two Darija files use local Piper speech from the same manifest. With the [Darija voice and runtime](demo/darija/README.md#regenerate-locally) installed, run `python demo/darija/generate.py <model.onnx> demo/audio --voice-notes`. All six fixtures contain synthetic speech. Open each saved run, play each turn from the voice-note panel, and check the cited date, amount and route against the script.
 
