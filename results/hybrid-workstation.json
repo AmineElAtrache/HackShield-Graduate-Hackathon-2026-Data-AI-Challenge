@@ -15,23 +15,94 @@
       "npm.cmd --prefix web run build"
     ],
     "pytest_environment": "Hosted settings cleared in the test shell. Tesseract available on PATH.",
-    "python_tests": { "passed": 192, "total": 192, "subtests_passed": 10, "subtests_total": 10 },
+    "python_tests": {
+      "passed": 192,
+      "total": 192,
+      "subtests_passed": 10,
+      "subtests_total": 10
+    },
     "typescript_exit_code": 0,
     "production_build_exit_code": 0
   },
   "task_2": {
-    "status": "failed_at_proposer_build",
-    "verifier_build": {
-      "command": "docker compose -f compose.verifier.yaml build verifier",
-      "exit_code": 0
+    "status": "local_passed_hosted_pending",
+    "initial_attempt": {
+      "status": "failed_at_proposer_build",
+      "verifier_build": {
+        "command": "docker compose -f compose.verifier.yaml build verifier",
+        "exit_code": 0
+      },
+      "proposer_build": {
+        "command": "docker compose -f compose.proposer.yaml build proposer",
+        "exit_code": 1,
+        "instruction": "Dockerfile.proposer:6",
+        "error": "failed to calculate checksum: /data/policy-corpus/auto-policy-extended.md: not found",
+        "diagnosis": "The policy Markdown is tracked in the tested commit. Dockerfile.proposer.dockerignore excludes the data directory from the build context."
+      },
+      "rehearsal": {
+        "qwen": "not_run",
+        "muse": "not_run"
+      }
     },
-    "proposer_build": {
-      "command": "docker compose -f compose.proposer.yaml build proposer",
-      "exit_code": 1,
-      "instruction": "Dockerfile.proposer:6",
-      "error": "failed to calculate checksum: /data/policy-corpus/auto-policy-extended.md: not found",
-      "diagnosis": "The policy Markdown is tracked in the tested commit. Dockerfile.proposer.dockerignore excludes the data directory from the build context."
-    },
-    "rehearsal": { "qwen": "not_run", "muse": "not_run" }
+    "retry": {
+      "tested_revision": "54c62ec0e82c87df50e291dd9533e270e5fca097",
+      "verifier_build_exit_code": 0,
+      "proposer_build_exit_code": 0,
+      "offline_loader": {
+        "module": "/app/src/vericlaim/policy_corpus.py",
+        "policy": "/app/data/policy-corpus/auto-policy-extended.md",
+        "pinned_sha256": "ca2d07eaf0e510c5dbeadce7931160288c765f20d192ecbc496d538c8632e247",
+        "clauses_loaded": 50,
+        "clauses_expected": 50
+      },
+      "qwen": {
+        "command": "python -m src.vericlaim.vision_smoke --api <local-rehearsal-url> --semantic verified --output-dir data/raw/hybrid-validation/task2-ollama",
+        "model": "qwen3.5:4b",
+        "provider": "ollama",
+        "proposer_isolation": "container",
+        "verifier_isolation": "container",
+        "rehearsal_exit_code": 0,
+        "cases_passed": 3,
+        "cases_total": 3,
+        "proposals_verified": 2,
+        "proposals_attempted": 3,
+        "cases": [
+          {
+            "case": "replay",
+            "run_id": "b48d986d415b4cf1baa6b5296caa80cc",
+            "route": "automatic",
+            "eligible_amount_cents": 155000,
+            "checks_passed": 6,
+            "checks_total": 6,
+            "container_proposal_verified": true,
+            "proposal_rejection_reason": null
+          },
+          {
+            "case": "low_quality",
+            "run_id": "9e0d705e1a4640fe9cf0842bf15821f0",
+            "route": "human_review",
+            "eligible_amount_cents": null,
+            "checks_passed": 6,
+            "checks_total": 6,
+            "container_proposal_verified": false,
+            "proposal_rejection_reason": "invalid_citations"
+          },
+          {
+            "case": "semantic_verified",
+            "run_id": "ba1af2999c504715b7f4d18bbbe9d12c",
+            "route": "automatic",
+            "eligible_amount_cents": 155000,
+            "checks_passed": 9,
+            "checks_total": 9,
+            "container_proposal_verified": true,
+            "proposal_rejection_reason": null
+          }
+        ]
+      },
+      "muse": {
+        "status": "awaiting_local_credential",
+        "rehearsal_attempted": false
+      }
+    }
   }
 }
