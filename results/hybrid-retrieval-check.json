@@ -1,0 +1,70 @@
+{
+  "task": 5,
+  "status": "passed",
+  "evaluated_revision": "836883f5d9ceea72ee35a5f2359dc7d51d25dd99",
+  "command": "python -B -m src.vericlaim.retrieval_eval --output data/raw/hybrid-validation/task5-retrieval.json",
+  "execution": "Pinned retrieval environment, local E5 cache and HF_HUB_OFFLINE=1. The frozen inputs and published reference were preserved.",
+  "inputs": {
+    "corpus_sha256": "ca2d07eaf0e510c5dbeadce7931160288c765f20d192ecbc496d538c8632e247",
+    "queries_sha256": "b379b265d452bf6bae2d3f32d83b3c1c33fc3a3e2a5c233b7cdfda7558f32eb5",
+    "query_builder_version": 2,
+    "queries": 42,
+    "clauses": 50,
+    "dense_model": "intfloat/multilingual-e5-small",
+    "fusion": "reciprocal rank fusion, k=60"
+  },
+  "reference_path": "results/retrieval.json",
+  "reference_file_sha256": "6133a98c6a00a44b4d6544fbe9ddda3714b45e4985bcc9c3874f798b9f6d5b48",
+  "raw_rerun_sha256": "aa13471ece89fd16c9ea701bf22be1db5be26eedb28e23c35f92f62ab107263e",
+  "methods": {
+    "bm25": {
+      "status": "measured",
+      "recall_at_1": 0.5258,
+      "recall_at_3": 0.5992,
+      "recall_at_5": 0.7083,
+      "mrr_at_10": 0.7477,
+      "missed_exclusions_at_5": 2,
+      "queries_with_exclusions": 14,
+      "latency_ms_p50": 0.139,
+      "latency_ms_max": 0.165,
+      "top5_rankings_matching_reference": 42,
+      "queries_scored": 42
+    },
+    "dense": {
+      "status": "measured",
+      "recall_at_1": 0.4187,
+      "recall_at_3": 0.5218,
+      "recall_at_5": 0.6825,
+      "mrr_at_10": 0.6433,
+      "missed_exclusions_at_5": 3,
+      "queries_with_exclusions": 14,
+      "latency_ms_p50": 16.481,
+      "latency_ms_max": 27.464,
+      "top5_rankings_matching_reference": 42,
+      "queries_scored": 42
+    },
+    "hybrid": {
+      "status": "measured",
+      "recall_at_1": 0.4544,
+      "recall_at_3": 0.6667,
+      "recall_at_5": 0.7083,
+      "mrr_at_10": 0.7093,
+      "missed_exclusions_at_5": 2,
+      "queries_with_exclusions": 14,
+      "latency_ms_p50": 14.853,
+      "latency_ms_max": 22.509,
+      "top5_rankings_matching_reference": 42,
+      "queries_scored": 42
+    }
+  },
+  "benchmark_page": {
+    "browser": "Edge",
+    "version": "158.0.4370.61",
+    "path": "/benchmark",
+    "displayed_hybrid_recall_at_5": "0.708",
+    "status": "passed"
+  },
+  "latency_scope": "Millisecond timings are from this run. Each method scored 42 queries. Its first call was omitted from timing, leaving 41 timed queries.",
+  "metric_scope": "Recall@5 is the average, over all 42 queries, of the fraction of labeled relevant clauses found in the first five results.",
+  "label_review": "The original 42 query labels await blind review by a second person."
+}
