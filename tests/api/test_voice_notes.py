@@ -40,7 +40,7 @@ def turns(raw):
     return [audio.Turn(turn_id=t["turnId"], start_ms=t["startMs"], end_ms=t["endMs"], text=t["transcript"]) for t in raw]
 
 
-def stub_asr(monkeypatch, raw_turns, *, calls=None):
+def stub_asr(monkeypatch, raw_turns, *, calls=None, duration_ms=14880):
     monkeypatch.setenv("VERICLAIM_ALLOW_HOSTED_AUDIO", "1")
     monkeypatch.setenv("META_API_KEY", "test-only-value")
 
@@ -48,7 +48,7 @@ def stub_asr(monkeypatch, raw_turns, *, calls=None):
         if calls is not None:
             calls.append(options)
         return {"sessionId": "s", "transcript": " ".join(t["transcript"] for t in raw_turns),
-                "audioDurationMs": 14880, "turns": raw_turns}
+                "audioDurationMs": duration_ms, "turns": raw_turns}
 
     monkeypatch.setattr(audio, "_asr_post", fake)
 
@@ -481,6 +481,41 @@ async def test_upload_voice_note_saves_turns_and_serves_wav(client, monkeypatch,
     assert served.status_code == 200
     assert served.headers["content-type"] == "audio/wav"
     assert served.content == content
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    "note", json.loads((ROOT / "demo/audio/scripts.json").read_bytes()), ids=lambda note: note["file"],
+)
+async def test_demo_upload_with_photo_estimate_and_scripted_transcript(client, monkeypatch, note):
+    """Exercise all six demo WAVs offline using the original scripts as the ASR control."""
+    demo = ROOT / "demo"
+    wav = (demo / "audio" / note["file"]).read_bytes()
+    duration = audio.validate_wav(wav).duration_ms
+    raw_turn = {"turnId": 0, "startMs": 0, "endMs": duration, "transcript": note["text"]}
+    calls = []
+    stub_asr(monkeypatch, [raw_turn], calls=calls, duration_ms=duration)
+
+    vision = json.loads((demo / "vision-replay.json").read_bytes())
+    claim = {"fixture_id": note["claim_id"], "vision_run_id": vision["run_id"],
+             "vision_attachment_id": vision["attachment_id"]}
+    photo = ROOT / "web/public/damage-sample.webp"
+    response = await client.post(
+        "/api/claims/upload", data={"claim_json": json.dumps(claim), "vision_json": json.dumps(vision)},
+        files={"audio": (note["file"], wav, "audio/wav"), "photo": (photo.name, photo.read_bytes(), "image/webp"),
+               "estimate": ("estimate.pdf", (demo / "estimate.pdf").read_bytes(), "application/pdf")},
+    )
+    run_id = response.raise_for_status().headers["X-Run-Id"]
+    saved = (await client.get(f"/api/claims/{run_id}")).raise_for_status().json()
+    statement = next(item["attributes"] for item in saved["evidence_store"]["evidences"]
+                     if item["evidence_id"] == "ev-audio-statement")
+    assert calls[0]["content"] == wav
+    assert saved["verification"]["status"] == "verified"
+    assert saved["decision"]["route"] == note["expected_route"]
+    assert saved["decision"]["eligible_amount_cents"] == (None if note["expected_conflicts"] else 155000)
+    assert statement["conflicts"] == note["expected_conflicts"]
+    playback = await client.get(f"/api/claims/{run_id}/attachments/{saved['audio']['attachment_id']}")
+    assert playback.raise_for_status().content == wav
 
 
 @pytest.mark.anyio
