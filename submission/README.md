@@ -1,7 +1,7 @@
 # Team Innovators · HackShield E2 submission
 
+- [Main demonstration (MP4, 7:21)](VeriClaim-Demo.mp4) with French narration, English captions and 27 chapters. [Caption file](VeriClaim-Demo.en.srt)
 - [VeriClaim evaluation report (PDF)](VeriClaim-Innovators-Report.pdf)
-- [Demonstration film (MP4, 2:50)](VeriClaim-Demo.mp4) with French narration and English captions. [Caption file](VeriClaim-Demo.en.srt)
 - [Install, run and test VeriClaim](../README.md)
 - [Case-level organizer and degraded test results](../results/submission-fixtures.json)
 

@@ -111,60 +111,265 @@ The collision is covered. After the
 The verification receipt confirms it.
 
 24
-00:01:56,100 --> 00:01:59,272
-Now change only the voice
-note. Listen to the date.
+00:01:55,578 --> 00:02:01,122
+Keep the estimate and replay photo
+analysis fixed. Change only the voice note.
 
 25
-00:02:01,000 --> 00:02:05,650
+00:02:01,800 --> 00:02:06,400
+“I had an accident on 17
+November 2026 while parking.”
+
+26
+00:02:06,600 --> 00:02:10,110
+“The garage estimate is €1,850.”
+
+27
+00:02:10,827 --> 00:02:16,173
+The date and amount match. The claim
+can still be handled automatically.
+
+28
+00:02:18,000 --> 00:02:20,762
+Listen to the date in the second statement.
+
+29
+00:02:22,000 --> 00:02:26,650
 “The accident happened on 9
 November 2026 in the car park.”
 
-26
-00:02:06,717 --> 00:02:11,098
-The voice note says 9 November.
-The form says the 17th.
-
-27
-00:02:12,148 --> 00:02:15,437
-Payment is on hold. A
-reviewer takes over the claim.
-
-28
-00:02:16,487 --> 00:02:18,733
-They can replay the claimant’s exact words.
-
-29
-00:02:20,400 --> 00:02:23,650
-In another claim, the estimate
-predates the reported accident.
-
 30
-00:02:24,081 --> 00:02:27,707
-It lists €1,850, against
-€9,800 on the claim form.
+00:02:27,750 --> 00:02:31,595
+The form says the 17th. The
+claimant just said the 9th.
 
 31
-00:02:28,138 --> 00:02:34,600
-The risk index is 0.60. Clause C-04
-triggers a fraud review. No payout.
+00:02:32,645 --> 00:02:36,818
+The reviewer can replay the
+cited statement before deciding.
 
 32
-00:02:35,300 --> 00:02:39,200
+00:02:38,950 --> 00:02:42,108
+This time the claimant quotes
+a different repair price.
+
+33
+00:02:43,350 --> 00:02:48,070
+“The garage told me the
+repair will cost €3,400.”
+
+34
+00:02:48,836 --> 00:02:54,782
+The estimate still reads €1,850. The
+amount in the statement triggers a review.
+
+35
+00:02:55,832 --> 00:02:57,164
+Payment is on hold.
+
+36
+00:02:59,000 --> 00:03:01,714
+One more recording changes
+the nature of the incident.
+
+37
+00:03:02,900 --> 00:03:05,470
+“Actually, there was no collision.”
+
+38
+00:03:05,650 --> 00:03:10,960
+“The engine broke down on 17
+November 2026 in the car park.”
+
+39
+00:03:11,727 --> 00:03:17,273
+The statement contradicts the form. It
+goes to review with a fraud score of zero.
+
+40
+00:03:18,618 --> 00:03:22,432
+Let’s test the original
+Moroccan Arabic recordings.
+
+41
+00:03:23,000 --> 00:03:28,490
+[Darija] “I had an accident on
+17 November 2026 while parking.”
+
+42
+00:03:28,800 --> 00:03:32,320
+[Darija] “The garage estimate is €1,850.”
+
+43
+00:03:33,000 --> 00:03:38,102
+The service recovered 17 November.
+The statement agrees with the form.
+
+44
+00:03:38,372 --> 00:03:43,600
+With the replay photo, the receipt
+confirms an eligible payout of €1,550.
+
+45
+00:03:44,465 --> 00:03:47,585
+Listen to the date in the
+second Darija recording.
+
+46
+00:03:48,000 --> 00:03:52,160
 [Darija] “The accident happened on
 9 November 2026 in the car park.”
 
-33
-00:02:39,550 --> 00:02:42,178
-Four expected decisions
-across four public claims.
+47
+00:03:52,800 --> 00:03:56,211
+The first rehearsal missed this date.
 
-34
-00:02:42,815 --> 00:02:45,688
-Five out of six voice
-conflict checks matched.
+48
+00:03:56,817 --> 00:04:01,957
+This time a second reading recovers
+9 November. The form says the 17th.
 
-35
-00:02:46,325 --> 00:02:49,450
-The system missed the date
-in this Darija recording.
+49
+00:04:02,563 --> 00:04:07,039
+The transcript also mentions fifty
+euros. That amount remains unconfirmed.
+
+50
+00:04:07,645 --> 00:04:12,500
+The receipt confirms human review for
+the date conflict. Payment is withheld.
+
+51
+00:04:14,050 --> 00:04:18,996
+Back to the vehicle photo. This replay
+uses an image too blurry to verify repairs.
+
+52
+00:04:20,046 --> 00:04:25,610
+The case flags insufficient image quality.
+The reviewer can request another photo.
+
+53
+00:04:26,660 --> 00:04:31,049
+The estimate is still available.
+No payment is approved.
+
+54
+00:04:33,950 --> 00:04:36,988
+What if the attached analysis
+belongs to a different photo?
+
+55
+00:04:38,038 --> 00:04:41,943
+Here we submit the clear photo with the
+result calculated on the blurred one.
+
+56
+00:04:42,993 --> 00:04:47,385
+The fingerprints differ. The app rejects
+the upload before it creates a case.
+
+57
+00:04:51,950 --> 00:04:57,788
+In the blurred-photo case, we request a corrected
+estimate. The reviewer first records a reason.
+
+58
+00:04:58,838 --> 00:05:03,174
+We attach the new PDF and explain why
+it replaces the previous document.
+
+59
+00:05:04,224 --> 00:05:09,271
+A new decision is verified. The link
+at the top reopens the original.
+
+60
+00:05:10,321 --> 00:05:14,425
+The history keeps both actions,
+their timestamps and the reasons.
+
+61
+00:05:18,501 --> 00:05:23,830
+How does the system find the applicable
+rule? Let’s open a saved hybrid case.
+
+62
+00:05:24,880 --> 00:05:30,941
+Retrieval ranks excerpts from fifty
+clauses. The panel shows the top five.
+
+63
+00:05:31,991 --> 00:05:37,299
+A required clause is missing here, so the
+model receives the five starter clauses.
+
+64
+00:05:39,000 --> 00:05:45,096
+The model receives approved facts and clauses. Its
+environment is isolated. Calls go through a relay.
+
+65
+00:05:46,146 --> 00:05:51,894
+In this hybrid case we can open the model
+calls and inspect their purpose and duration.
+
+66
+00:05:52,944 --> 00:05:58,034
+The verifier recomputes the decision in an
+offline container. The receipt records the result.
+
+67
+00:06:01,850 --> 00:06:08,605
+The second public claim lacks a suitable
+estimate. Clause C-03 sends it to a reviewer.
+
+68
+00:06:09,682 --> 00:06:17,218
+In the third, the estimate predates the accident and the
+amounts differ. A risk score of 0.60 triggers a fraud review.
+
+69
+00:06:18,200 --> 00:06:22,926
+In the fourth, a mechanical breakdown
+without collision falls under exclusion C-02.
+
+70
+00:06:25,950 --> 00:06:31,156
+The review queue collects cases awaiting action.
+Let’s reopen the one with the missing estimate.
+
+71
+00:06:32,206 --> 00:06:35,756
+The reviewer requests an itemised
+estimate and records the reason.
+
+72
+00:06:36,806 --> 00:06:40,269
+The action appears in the
+history with its timestamp.
+
+73
+00:06:43,850 --> 00:06:50,194
+For all four public claims, the decision,
+route and payout match the expected outcomes.
+
+74
+00:06:51,244 --> 00:06:57,130
+Hybrid retrieval achieved Recall@5
+of 0.708 across 42 queries.
+
+75
+00:06:58,180 --> 00:07:04,700
+One author labelled the queries. The method was adjusted
+after the first measurement, making the score optimistic.
+
+76
+00:07:08,440 --> 00:07:13,360
+Across 100 held-out photos, the detector
+found 38 of 114 labelled scratches.
+
+77
+00:07:14,410 --> 00:07:17,260
+A photo with no detections
+still needs human inspection.

@@ -4,7 +4,7 @@ Le prototype évalue un sinistre automobile à partir d'une déclaration, d'un d
 
 ## Démonstration sur un autre ordinateur
 
-1. **Sans installation**, ouvrir la courte vidéo sous-titrée, puis comparer le montant affiché à la page 1 du devis et aux citations de la décision. La vidéo illustre deux exécutions enregistrées à partir de pièces synthétiques. [Vidéo hors ligne](demo/synthetic-replay.webm) · [Devis original](demo/estimate-semantic.pdf) · [Décision enregistrée](demo/accepted-case.json)
+1. **Sans installation**, ouvrir la démonstration de 7 min 21 s, avec narration française et sous-titres anglais. Elle montre la décision, les conflits de preuves, la revue humaine et les résultats mesurés. [Vidéo de soumission](submission/VeriClaim-Demo.mp4) · [Devis original](demo/estimate-semantic.pdf) · [Décision enregistrée](demo/accepted-case.json)
 2. **Pour utiliser l'application**, lancer l'API et l'interface, choisir `CLM-SYN-001`, puis charger la photo claire, le devis natif et le JSON de vision indiqués dans le guide. Le résultat attendu est un paiement de **1 550 €** et deux régions consultables. [Installation et fichiers à charger](SETUP.md#replay-photo-and-pdf-together-on-a-cpu)
 3. **Pour examiner un échec**, reprendre le même devis avec la photo floue et le JSON correspondant. La décision passe en revue humaine, sans montant à payer. Le dossier enregistré conserve également le motif de rejet de la proposition du modèle. [Dossier en revue](demo/review-case.json)
 4. **Pour la soutenance**, suivre le parcours de cinq minutes à deux. Amine présente le devis, la vérification et le contrôle de fraude. Mounim présente les régions photo et le conflit de date de la note vocale française. [Parcours chronométré](results/DEMO.md)
@@ -52,4 +52,4 @@ Le dossier de passation décrit la vérification CPU sur un autre ordinateur, la
 
 ## Fichiers remis séparément
 
-Le rapport PDF porte les coordonnées fournies à l'inscription et s'envoie séparément du code. Les vidéos intégrales, sous-titres, captures et fichiers de montage se conservent en local sous `demo/video/`. Le dépôt inclut le petit replay synthétique `demo/synthetic-replay.webm` pour la démonstration hors ligne.
+Le rapport PDF porte les coordonnées fournies à l'inscription et s'envoie séparément du code. Les captures et fichiers de montage se conservent en local sous `demo/video/`. La [démonstration de soumission](submission/VeriClaim-Demo.mp4) et ses [sous-titres anglais](submission/VeriClaim-Demo.en.srt) sont disponibles avec le code.

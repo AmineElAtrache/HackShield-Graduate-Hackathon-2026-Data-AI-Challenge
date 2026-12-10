@@ -30,7 +30,7 @@ Open the [reviewer interface](http://127.0.0.1:3000) or [API docs](http://127.0.
 3. Run `CLM-SYN-003` to inspect the material estimate date and amount conflicts. The fraud-review trigger fires at a displayed index of 0.60 and holds payout.
 4. Open a saved case to trace the decision back to the clauses and source evidence. The reviewer can request a replacement or clarification and inspect the subsequent evidence snapshot.
 
-[Portable replay (WebM)](demo/synthetic-replay.webm) · [Saved decision](demo/accepted-case.json) · [Presenter notes](results/DEMO.md)
+[Main demonstration (7:21, English captions)](submission/VeriClaim-Demo.mp4) · [Saved decision](demo/accepted-case.json) · [Presenter notes](results/DEMO.md)
 
 ## Supplied cases and tests
 
@@ -59,4 +59,4 @@ The offline Docker evidence records 4/4 organizer routes, 3/3 degraded cases and
 
 [Setup profiles](SETUP.md) · [EvidenceStore schema](contracts/evidence-store.schema.json) · [Dataset and artifact policy](DATASETS.md) · [Submission package](SUBMISSION.md)
 
-Place full videos, captions, and production assets under `demo/video/` locally. The organizers receive the registration copy of the PDF separately. The public report and captioned film are in the submission folder. [Submission files](submission/README.md)
+Place full videos, captions, and production assets under `demo/video/` locally. The organizers receive the registration copy of the PDF separately. The public report and the 7:21 walkthrough are in the submission folder. [Submission files](submission/README.md)
