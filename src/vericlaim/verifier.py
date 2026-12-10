@@ -131,6 +131,11 @@ def _project_snapshot(snapshot: Snapshot, contract_sha256: str) -> dict:
             "parts": [list(part) for part in sorted(bodywork_parts(scope))],
             "partial": is_partial_scope(scope),
         }
+        linkage = entries.get("ev-repair-link")
+        if linkage is not None:
+            repair["linkage"] = {
+                key: linkage.attributes[key] for key in ("registered_sha256", "observed_sha256")
+            }
     return {
         "version": 1,
         "claim_id": snapshot.claim_id,
@@ -157,6 +162,7 @@ def _project_snapshot(snapshot: Snapshot, contract_sha256: str) -> dict:
         ],
         "statement_conflicts": sorted(snapshot.statement_conflicts),
         **({"statement_date_unclear": True} if snapshot.statement_date_unclear else {}),
+        **({"snapshot_id": snapshot.snapshot_id} if snapshot.snapshot_id is not None else {}),
     }
 
 
@@ -202,8 +208,9 @@ def make_request(run_id: str, snapshot: Snapshot, contract_sha256: str, proposal
 
 
 def _restore_snapshot(value: object) -> Snapshot:
-    # Older projections omit this optional flag. Only the boolean leaves the host.
-    optional = ("statement_date_unclear",) if isinstance(value, dict) and "statement_date_unclear" in value else ()
+    optional = tuple(
+        name for name in ("statement_date_unclear", "snapshot_id") if isinstance(value, dict) and name in value
+    )
     facts = _object(
         value, "version", "claim_id", "profile", "incident_type", "incident_date",
         "declared_amount_cents", "contract_sha256", "clause_ids", "policy", "repair", "images",
@@ -241,6 +248,7 @@ def _restore_snapshot(value: object) -> Snapshot:
     if conflicts != sorted(set(conflicts)):
         raise VerificationError("invalid_snapshot")
     unclear = _boolean(facts.get("statement_date_unclear", False))
+    snapshot_id = _token(facts["snapshot_id"], r"snap-[a-f0-9]{64}") if "snapshot_id" in facts else None
     if conflicts or unclear:
         entries.append(Evidence("ev-audio-statement", "audio", "", "", {}))
 
@@ -257,7 +265,9 @@ def _restore_snapshot(value: object) -> Snapshot:
     repair_ids: tuple[str, ...] = ()
     signals: list[Signal] = []
     if facts["repair"] is not None:
-        repair = _object(facts["repair"], "date", "total_cents", "parts", "partial")
+        raw_repair = facts["repair"]
+        linkage_key = ("linkage",) if isinstance(raw_repair, dict) and "linkage" in raw_repair else ()
+        repair = _object(raw_repair, "date", "total_cents", "parts", "partial", *linkage_key)
         issued_on = _date(repair["date"])
         total = _amount(repair["total_cents"])
         quote_parts = _parts(repair["parts"])
@@ -275,19 +285,33 @@ def _restore_snapshot(value: object) -> Snapshot:
             link = "provisional"
             repair_ids += compatible
             scope_ids = ("ev-repair-scope", *compatible)
+            reliability = PACKET_RELIABILITY
+            if linkage_key:
+                linkage = _object(repair["linkage"], "registered_sha256", "observed_sha256")
+                registered = _token(linkage["registered_sha256"], r"[a-f0-9]{64}")
+                observed = _token(linkage["observed_sha256"], r"[a-f0-9]{64}")
+                if registered != observed:
+                    raise VerificationError("invalid_snapshot")
+                link, reliability = "linked", 1.0
+                entries.append(Evidence("ev-repair-link", "pdf", "", "", {}))
+                repair_ids += ("ev-repair-link",)
+                scope_ids += ("ev-repair-link",)
             if issued_on < incident_on:
                 signals.append(Signal(
-                    "pre_incident_estimate", 0.40, PACKET_RELIABILITY,
+                    "pre_incident_estimate", 0.40, reliability,
                     ("ev-form-incident", "ev-repair-date", *scope_ids),
                 ))
             gap = abs(declared - total)
             if gap >= AMOUNT_GAP_MIN_CENTS and gap * 100 >= declared * AMOUNT_GAP_MIN_PERCENT:
                 signals.append(Signal(
-                    "material_amount_gap", 0.35, PACKET_RELIABILITY,
+                    "material_amount_gap", 0.35, reliability,
                     ("ev-form-amount", "ev-repair-total", *scope_ids),
                 ))
+        if linkage_key and link != "linked":
+            raise VerificationError("invalid_snapshot")
     return Snapshot(
         claim_id, tuple(entries), link, repair_ids, (), tuple(signals), supported, profile, tuple(conflicts), unclear,
+        snapshot_id,
     )
 
 

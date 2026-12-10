@@ -14,7 +14,7 @@ from .verifier import VerificationError
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("claim_id", help="Organizer fixture ID, such as CLM-SYN-001")
+    parser.add_argument("claim_id", help="Bundled claim ID, such as CLM-SYN-001 or CLM-DEMO-001")
     parser.add_argument("--data-root", type=Path, default=Path("data"))
     args = parser.parse_args()
     try:

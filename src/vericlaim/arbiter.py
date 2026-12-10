@@ -35,7 +35,7 @@ class Signal:
 class Snapshot:
     claim_id: str
     evidences: tuple[Evidence, ...]
-    repair_link: Literal["provisional", "unrelated", "unknown"]
+    repair_link: Literal["linked", "provisional", "unrelated", "unknown"]
     repair_evidence_ids: tuple[str, ...]
     issues: tuple[str, ...]
     signals: tuple[Signal, ...]
@@ -44,6 +44,7 @@ class Snapshot:
     # Claimant voice-note facts that contradict the form. They never change the fraud score.
     statement_conflicts: tuple[str, ...] = ()
     statement_date_unclear: bool = False
+    snapshot_id: str | None = None
 
     @property
     def score(self) -> float:
@@ -85,6 +86,11 @@ def decide(snapshot: Snapshot) -> dict:
     elif not terms:
         reason = "missing_policy"
         explanation = "A reviewer must verify the policy before determining coverage."
+    elif event_type == "collision" and snapshot.repair_link == "linked" and "pre_incident_estimate" in signal_codes:
+        route, risk = "fraud_review", "high"
+        clause_ids = ("C-01", "C-04")
+        reason = "c04_linked_chronology_conflict"
+        explanation = "An estimate verified as belonging to this collision predates the reported incident."
     elif (
         event_type == "collision"
         and snapshot.repair_link == "provisional"
@@ -131,7 +137,7 @@ def decide(snapshot: Snapshot) -> dict:
         reason = "ordinary_reconciliation_conflict"
         clause_ids = ("C-03",)
         explanation = "A reviewer must resolve a discrepancy in the submitted repair evidence."
-    elif snapshot.repair_link != "provisional":
+    elif snapshot.repair_link not in {"linked", "provisional"}:
         clause_ids = ("C-03",)
     else:
         route, decision, coverage_assessment, risk = "automatic", "covered", "covered", "low"
@@ -153,6 +159,7 @@ def decide(snapshot: Snapshot) -> dict:
 
     return {
         "claim_id": snapshot.claim_id,
+        **({"snapshot_id": snapshot.snapshot_id} if snapshot.snapshot_id is not None else {}),
         "decision": decision,
         "coverage_assessment": coverage_assessment,
         "coverage_context": {"date_in_force": date_in_force, "collision_line": collision_line},

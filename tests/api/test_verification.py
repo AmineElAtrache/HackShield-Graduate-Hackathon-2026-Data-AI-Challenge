@@ -1,12 +1,16 @@
 import json
 import re
+import shutil
 import sqlite3
 import subprocess
+from hashlib import sha256
 
 import httpx
 import pytest
+from pydantic import ValidationError
 
 from src.vericlaim import api, pipeline, store, verification_runner, verifier
+from src.vericlaim.contracts import FixtureClaimResponse
 from src.vericlaim.verification_runner import VerifierUnavailable
 from test_pdf_upload import ESTIMATE_LINES, native_pdf, upload_estimate
 
@@ -166,3 +170,56 @@ async def test_legacy_run_without_receipt_remains_readable(client):
     assert response.status_code == 200, response.text
     assert response.json()["decision"] == original["decision"]
     assert response.json().get("verification") is None
+
+
+async def test_confirmed_same_loss_chronology_requires_fraud_review(client, monkeypatch, tmp_path):
+    test_data = tmp_path / "synthetic-case"
+    for folder in ("sample-claim", "synthetic-dataset"):
+        shutil.copytree(api.DATA_ROOT / folder, test_data / folder)
+    claims_path = test_data / "synthetic-dataset" / "claims.json"
+    claims = json.loads(claims_path.read_text(encoding="utf-8"))
+    claim = next(row for row in claims if row["claim_id"] == "CLM-SYN-001")
+    claim["incident"]["date"] = "2026-11-25"
+    pdf = native_pdf(ESTIMATE_LINES)
+    claim["verified_same_loss_repair_sha256"] = sha256(pdf).hexdigest()
+    claims_path.write_text(json.dumps(claims), encoding="utf-8")
+    monkeypatch.setattr(api, "DATA_ROOT", test_data)
+
+    linked = await saved_verified_run(client, await upload_estimate(client, pdf))
+    assert linked["decision"]["route_reasons"] == ["c04_linked_chronology_conflict"]
+    assert linked["decision"]["route"] == "fraud_review"
+    assert linked["decision"]["fraud_score"] == 0.40
+    assert {"C-04", "ev-repair-link"} <= set(linked["decision"]["citations"])
+
+    provisional = await saved_verified_run(client, await upload_estimate(client, pdf + b"\n"))
+    assert provisional["decision"]["route"] == "human_review"
+    assert provisional["decision"]["route_reasons"] == ["ordinary_reconciliation_conflict"]
+    assert provisional["decision"]["fraud_score"] == 0.32
+
+
+async def test_snapshot_identity_and_lineage_are_validated(client, monkeypatch):
+    prepared = pipeline.prepare_claim(api.DATA_ROOT, "CLM-SYN-001")
+    decision_id = prepared.result["decision"]["snapshot_id"]
+    request = verifier.make_request("a" * 32, prepared.snapshot, prepared.contract_sha256, prepared.result["decision"])
+    assert request["snapshot"]["snapshot_id"] == decision_id
+    request["snapshot"]["snapshot_id"] = "snap-" + "0" * 64
+    request["snapshot_sha256"] = verifier.canonical_digest(request["snapshot"])
+    with pytest.raises(verifier.VerificationError, match="decision_mismatch"):
+        verifier.verify_request(request)
+
+    evidences = prepared.result["evidence_store"]["evidences"]
+    evidences[0]["attributes"]["derived_from"] = [evidences[1]["evidence_id"]]
+    evidences[1]["attributes"]["derived_from"] = ["ev-other-snapshot"]
+    with pytest.raises(ValidationError, match="this snapshot"):
+        FixtureClaimResponse.model_validate(prepared.result)
+    evidences[1]["attributes"]["derived_from"] = [evidences[0]["evidence_id"]]
+    with pytest.raises(ValidationError, match="contains a cycle"):
+        FixtureClaimResponse.model_validate(prepared.result)
+    del evidences[1]["attributes"]["derived_from"]
+    assert FixtureClaimResponse.model_validate(prepared.result)
+
+    prepared.result["evidence_store"]["findings"][0]["status"] = "confirmed_agreement"
+    monkeypatch.setattr(api, "prepare_claim", lambda *args: prepared)
+    response = await client.post("/api/claims", json={"fixture_id": "CLM-SYN-001"})
+    assert response.status_code == 500
+    assert response.json()["detail"]["code"] == "verification_rejected"

@@ -3,11 +3,12 @@
 from datetime import date
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, JsonValue, StringConstraints
+from graphlib import CycleError, TopologicalSorter
+
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, StringConstraints, model_validator
 
 from .semantic_assessment import SemanticAssessment
 from .model_gateway import ModelCall
-from .retrieval import RetrievalReport
 from .retrieval import RetrievalReport
 from .vision import Dimension, VisionId, VisionResult
 
@@ -40,7 +41,7 @@ class FixtureNotFoundResponse(BaseModel):
 
 
 class EvidenceRecord(BaseModel):
-    evidence_id: str
+    evidence_id: str = Field(pattern=r"^ev-[a-z0-9-]+$")
     source_type: Literal["form", "image", "pdf", "audio", "contract"]
     source_ref: str
     claim: str
@@ -59,12 +60,13 @@ class ConsistencySummary(BaseModel):
 
 
 class RepairFinding(BaseModel):
+    finding_id: str | None = Field(default=None, pattern=r"^finding-[a-z0-9-]+$", exclude_if=lambda value: value is None)
     kind: Literal["repair_packet_reconciliation"]
     status: Literal[
         "material_contradiction", "uncertain_relationship",
-        "insufficient_evidence", "unrelated_evidence",
+        "insufficient_evidence", "unrelated_evidence", "confirmed_agreement",
     ]
-    attachment_relationship: Literal["provisional", "unknown", "unrelated"]
+    attachment_relationship: Literal["linked", "provisional", "unknown", "unrelated"]
     evidence_ids: list[str]
 
 
@@ -75,6 +77,34 @@ class EvidenceStoreResponse(BaseModel):
     fraud: FraudSummary
     consistency: ConsistencySummary
     findings: list[RepairFinding]
+
+    @model_validator(mode="after")
+    def validate_lineage(self):
+        ids = {evidence.evidence_id for evidence in self.evidences}
+        if len(ids) != len(self.evidences):
+            raise ValueError("duplicate evidence ID")
+        parents = {}
+        for evidence in self.evidences:
+            references = evidence.attributes.get("derived_from", [])
+            if (
+                not isinstance(references, list)
+                or not all(isinstance(reference, str) and reference in ids for reference in references)
+                or len(references) != len(set(references))
+            ):
+                raise ValueError("evidence lineage must reference distinct evidence in this snapshot")
+            parents[evidence.evidence_id] = references
+        try:
+            TopologicalSorter(parents).prepare()
+        except CycleError as exc:
+            raise ValueError("evidence lineage contains a cycle") from exc
+        finding_ids = {finding.finding_id for finding in self.findings if finding.finding_id is not None}
+        if len(finding_ids) != sum(finding.finding_id is not None for finding in self.findings) or ids & finding_ids:
+            raise ValueError("duplicate finding ID")
+        for finding in self.findings:
+            sources = set(finding.evidence_ids)
+            if not sources or len(sources) != len(finding.evidence_ids) or not sources <= ids:
+                raise ValueError("finding must cite distinct evidence in this snapshot")
+        return self
 
 
 class CoverageContext(BaseModel):
@@ -96,6 +126,7 @@ CoverageOutcome = Literal["covered", "not_covered", "undetermined"]
 
 class DecisionResponse(BaseModel):
     claim_id: str
+    snapshot_id: str | None = Field(default=None, pattern=r"^snap-[a-f0-9]{64}$", exclude_if=lambda value: value is None)
     decision: CoverageOutcome
     coverage_assessment: CoverageOutcome
     coverage_context: CoverageContext

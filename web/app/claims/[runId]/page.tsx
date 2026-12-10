@@ -62,6 +62,12 @@ export default async function ClaimPage({ params }: { params: Promise<{ runId: s
             {run.verification.isolation === "container" ? "Verified in an offline container" : "Verified in a local process"}
           </p>
         ) : null}
+        {decision.snapshot_id ? (
+          <details className="attributes">
+            <summary>Evidence snapshot ID</summary>
+            <code className="break-all">{decision.snapshot_id}</code>
+          </details>
+        ) : null}
         {run.model_stages && Object.keys(run.model_stages).length > 0 ? (
           <ul className="reasons" aria-label="Model stage outcomes">
             {Object.entries(run.model_stages).map(([stage, status]) => (

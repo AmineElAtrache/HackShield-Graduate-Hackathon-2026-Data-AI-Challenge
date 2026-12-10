@@ -89,6 +89,23 @@ async def test_unknown_fixture_returns_404(client):
     assert response.json()["detail"]["code"] == "fixture_not_found"
 
 
+async def test_bundled_sample_uses_original_inputs_without_assumed_policy_dates(client):
+    claim_id = "CLM-DEMO-001"
+    response = await client.post("/api/claims", json={"fixture_id": claim_id})
+    cli = subprocess.run(
+        [sys.executable, "-B", "-m", "src.vericlaim", claim_id],
+        cwd=ROOT, check=True, capture_output=True, encoding="utf-8", timeout=20,
+    )
+    result = response.raise_for_status().json()
+    assert json.loads(cli.stdout) == result
+    assert result["decision"]["route_reasons"] == ["missing_policy"]
+    assert result["decision"]["eligible_amount_cents"] is None
+    evidences = result["evidence_store"]["evidences"]
+    assert sum(entry["source_type"] == "image" for entry in evidences) == 3
+    assert any(entry["source_ref"] == "claim.json#/incident/estimated_amount_eur" for entry in evidences)
+    assert any(entry["source_ref"].startswith("repair-estimate.txt#") for entry in evidences)
+
+
 @pytest.mark.parametrize(
     "body",
     [

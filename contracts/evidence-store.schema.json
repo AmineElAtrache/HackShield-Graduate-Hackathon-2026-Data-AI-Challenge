@@ -17,7 +17,37 @@
           "source_ref": { "type": "string" },
           "claim": { "type": "string" },
           "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
-          "attributes": { "type": "object" }
+          "attributes": {
+            "type": "object",
+            "properties": {
+              "derived_from": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": { "type": "string", "pattern": "^ev-[a-z0-9-]+$" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["kind", "status", "attachment_relationship", "evidence_ids"],
+        "properties": {
+          "finding_id": { "type": "string", "pattern": "^finding-[a-z0-9-]+$" },
+          "kind": { "const": "repair_packet_reconciliation" },
+          "status": {
+            "enum": ["confirmed_agreement", "material_contradiction", "uncertain_relationship", "insufficient_evidence", "unrelated_evidence"]
+          },
+          "attachment_relationship": { "enum": ["linked", "provisional", "unrelated", "unknown"] },
+          "evidence_ids": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "type": "string", "pattern": "^ev-[a-z0-9-]+$" }
+          }
         }
       }
     },

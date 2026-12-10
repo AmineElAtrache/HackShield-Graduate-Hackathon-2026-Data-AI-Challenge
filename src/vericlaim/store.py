@@ -3,9 +3,11 @@
 import json
 import sqlite3
 from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from threading import Lock
+from time import time
 from uuid import uuid4
 
 
@@ -38,8 +40,16 @@ CREATE TABLE IF NOT EXISTS estimate_corrections (
     predecessor TEXT PRIMARY KEY REFERENCES claim_runs(run_id),
     successor TEXT NOT NULL UNIQUE REFERENCES claim_runs(run_id)
 );
+CREATE TABLE IF NOT EXISTS intake_requests (
+    request_key TEXT PRIMARY KEY,
+    fingerprint TEXT NOT NULL,
+    owner TEXT NOT NULL,
+    expires_at REAL NOT NULL,
+    run_id TEXT REFERENCES claim_runs(run_id)
+);
 """
 INITIALIZE_LOCK = Lock()
+INTAKE_LEASE_SECONDS = 600
 
 
 class ReviewNotFound(LookupError):
@@ -48,6 +58,16 @@ class ReviewNotFound(LookupError):
 
 class ReviewConflict(ValueError):
     """The requested review transition is stale or has already happened."""
+
+
+class IntakeConflict(ValueError):
+    """The retry key is already in use for an active or different request."""
+
+
+@dataclass(frozen=True)
+class IntakeReservation:
+    key: str
+    owner: str
 
 
 def _utc_now() -> str:
@@ -70,8 +90,39 @@ def _connection(db_path: Path):
         connection.close()
 
 
+def reserve_intake(db_path: Path, key: str, fingerprint: str) -> IntakeReservation | str:
+    with _connection(db_path) as connection, connection:
+        connection.execute("BEGIN IMMEDIATE")
+        previous = connection.execute(
+            "SELECT fingerprint, expires_at, run_id FROM intake_requests WHERE request_key = ?", (key,),
+        ).fetchone()
+        now = time()
+        if previous is not None:
+            if previous["fingerprint"] != fingerprint:
+                raise IntakeConflict("idempotency_key_reused")
+            if previous["run_id"] is not None:
+                return previous["run_id"]
+            if previous["expires_at"] > now:
+                raise IntakeConflict("intake_in_progress")
+        reservation = IntakeReservation(key, uuid4().hex)
+        connection.execute(
+            """INSERT INTO intake_requests (request_key, fingerprint, owner, expires_at) VALUES (?, ?, ?, ?)
+               ON CONFLICT(request_key) DO UPDATE SET owner = excluded.owner, expires_at = excluded.expires_at""",
+            (key, fingerprint, reservation.owner, now + INTAKE_LEASE_SECONDS),
+        )
+        return reservation
+
+
+def abandon_intake(db_path: Path, reservation: IntakeReservation) -> None:
+    with _connection(db_path) as connection:
+        connection.execute(
+            "DELETE FROM intake_requests WHERE request_key = ? AND owner = ? AND run_id IS NULL",
+            (reservation.key, reservation.owner),
+        )
+
+
 def save_run(db_path: Path, result: dict, *, run_id: str | None = None,
-             correction: tuple[str, int, str] | None = None) -> str:
+             correction: tuple[str, int, str] | None = None, intake: IntakeReservation | None = None) -> str:
     run_id = run_id or uuid4().hex
     decision = result["decision"]
     snapshot = json.dumps(result, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
@@ -81,6 +132,13 @@ def save_run(db_path: Path, result: dict, *, run_id: str | None = None,
             "INSERT INTO claim_runs (run_id, claim_id, route, created_at, snapshot) VALUES (?, ?, ?, ?, ?)",
             (run_id, decision["claim_id"], decision["route"], _utc_now(), snapshot),
         )
+        if intake is not None:
+            updated = connection.execute(
+                "UPDATE intake_requests SET run_id = ? WHERE request_key = ? AND owner = ? AND run_id IS NULL",
+                (run_id, intake.key, intake.owner),
+            )
+            if updated.rowcount != 1:
+                raise IntakeConflict("intake_in_progress")
         if decision["route"] in {"human_review", "fraud_review"}:
             connection.execute(
                 "INSERT INTO reviews (run_id, status, revision) VALUES (?, 'pending', 0)",

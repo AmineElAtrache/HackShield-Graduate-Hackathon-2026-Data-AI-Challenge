@@ -2,7 +2,9 @@
 
 import os
 import re
-from dataclasses import asdict
+from collections.abc import Callable
+from dataclasses import asdict, replace
+from hashlib import sha256
 from pathlib import Path
 from uuid import uuid4
 
@@ -36,10 +38,12 @@ from .fixtures import Claim
 from .letters import render_draft
 from .model_gateway import ModelGatewayError, capture_calls, current_calls, model_enabled
 from .model_proposal import propose_decision
-from .pipeline import PreparedEvaluation, UnknownFixtureError, get_fixture_claim, prepare_claim, prepare_uploaded_claim
+from .pipeline import (
+    PreparedEvaluation, UnknownFixtureError, bind_snapshot, get_fixture_claim, prepare_claim, prepare_uploaded_claim,
+)
 from .semantic_assessment import assess_claim, assessment_enabled
 from .verification_runner import VerifierUnavailable, verify_decision
-from .verifier import VerificationError, make_request
+from .verifier import VerificationError, canonical_digest, make_request
 from .vision import VisionResult, vision_evidence
 
 
@@ -66,18 +70,24 @@ def health() -> HealthResponse:
     "/api/claims",
     responses={404: {"model": FixtureNotFoundResponse, "description": "Unknown fixture ID"}},
 )
-def evaluate_fixture(request: FixtureClaimRequest, response: Response) -> FixtureClaimResponse:
+def evaluate_fixture(payload: FixtureClaimRequest, request: Request, response: Response) -> FixtureClaimResponse:
     """Run the shared CPU evaluator for a bundled fixture ID."""
-    try:
-        evaluation = prepare_claim(DATA_ROOT, request.fixture_id)
-    except UnknownFixtureError:
-        raise HTTPException(
-            status_code=404,
-            detail={"code": "fixture_not_found", "message": "Unknown synthetic claim ID."},
-        ) from None
-    validated = FixtureClaimResponse.model_validate(evaluation.result)
-    with capture_calls():
-        _set_run_headers(response, _verify_and_save(evaluation, validated))
+    def evaluate(reservation):
+        try:
+            evaluation = prepare_claim(DATA_ROOT, payload.fixture_id)
+        except UnknownFixtureError:
+            raise HTTPException(
+                status_code=404,
+                detail={"code": "fixture_not_found", "message": "Unknown synthetic claim ID."},
+            ) from None
+        validated = FixtureClaimResponse.model_validate(evaluation.result)
+        with capture_calls():
+            return validated, _verify_and_save(evaluation, validated, reservation=reservation)
+
+    validated, run_id = _idempotent_intake(
+        _intake_key(request), canonical_digest(["fixture", payload.fixture_id]), FixtureClaimResponse, evaluate,
+    )
+    _set_run_headers(response, run_id)
     return validated
 
 
@@ -129,6 +139,7 @@ def evaluate_fixture(request: FixtureClaimRequest, response: Response) -> Fixtur
 async def upload_evidence(request: Request, response: Response) -> UploadedClaimResponse:
     """Evaluate a fixture with a replacement estimate, a photo, or both."""
     intake.check_upload_envelope(request)
+    key = _intake_key(request)
     async with request.form(
         max_files=3, max_fields=2, max_part_size=intake.MAX_VISION_JSON_BYTES,
     ) as form:
@@ -167,9 +178,18 @@ async def upload_evidence(request: Request, response: Response) -> UploadedClaim
         estimate_file = (await estimate.read(intake.MAX_PDF_BYTES + 1), estimate.content_type) if estimate else None
         photo_file = (await photo.read(intake.MAX_PHOTO_BYTES + 1), photo.content_type) if photo else None
         audio_file = (await audio.read(MAX_AUDIO_BYTES + 1), audio.content_type) if audio else None
-        result, run_id = await run_in_threadpool(
-            _evaluate_upload, claim, estimate_file, photo_file, vision, audio_file=audio_file,
-        )
+        fingerprint = canonical_digest([
+            "upload", selected.model_dump(mode="json"), vision.model_dump(mode="json") if vision else None,
+            *([sha256(file[0]).hexdigest(), file[1]] if file else None
+              for file in (estimate_file, photo_file, audio_file)),
+        ]) if key is not None else ""
+
+        def evaluate(reservation):
+            return _evaluate_upload(
+                claim, estimate_file, photo_file, vision, audio_file=audio_file, reservation=reservation,
+            )
+
+        result, run_id = await run_in_threadpool(_idempotent_intake, key, fingerprint, UploadedClaimResponse, evaluate)
     _set_run_headers(response, run_id)
     return result
 
@@ -179,10 +199,41 @@ def _set_run_headers(response: Response, run_id: str) -> None:
     response.headers["Location"] = f"/api/claims/{run_id}"
 
 
+def _intake_key(request: Request) -> str | None:
+    values = request.headers.getlist("Idempotency-Key")
+    if not values:
+        return None
+    if len(values) != 1 or not re.fullmatch(r"[A-Za-z0-9._-]{1,128}", values[0]):
+        raise HTTPException(422, detail={"code": "invalid_idempotency_key"})
+    return values[0]
+
+
+def _idempotent_intake[Result: FixtureClaimResponse](
+    key: str | None, fingerprint: str, response_model: type[Result],
+    evaluate: Callable[[store.IntakeReservation | None], tuple[Result, str]],
+) -> tuple[Result, str]:
+    reservation = None
+    try:
+        if key is not None:
+            reserved = store.reserve_intake(DB_PATH, key, fingerprint)
+            if isinstance(reserved, str):
+                return response_model.model_validate(store.get_run(DB_PATH, reserved)), reserved
+            reservation = reserved
+        return evaluate(reservation)
+    except Exception as exc:
+        if reservation is not None:
+            store.abandon_intake(DB_PATH, reservation)
+        if isinstance(exc, store.IntakeConflict):
+            retry = {"Retry-After": "1"} if str(exc) == "intake_in_progress" else None
+            raise HTTPException(409, detail={"code": str(exc)}, headers=retry) from None
+        raise
+
+
 def _verify_and_save(
     evaluation: PreparedEvaluation, response: FixtureClaimResponse,
     model_stages: dict[str, str] | None = None,
     correction: tuple[str, int, str] | None = None,
+    reservation: store.IntakeReservation | None = None,
 ) -> str:
     run_id = uuid4().hex
     result = response.model_dump(mode="json")
@@ -195,6 +246,8 @@ def _verify_and_save(
         if (
             public_evidence["claim_id"] != evaluation.snapshot.claim_id
             or public_evidence["evidences"] != [asdict(entry) for entry in evaluation.snapshot.evidences]
+            or bind_snapshot(public_evidence, evaluation.contract_sha256, evaluation.snapshot.profile)
+            != evaluation.snapshot.snapshot_id
         ):
             raise VerificationError("evidence_mismatch")
         baseline = result["decision"]
@@ -255,7 +308,7 @@ def _verify_and_save(
         saved["proposal_rejection_reason"] = rejection
     if calls := current_calls():
         saved["model_calls"] = [call.model_dump(mode="json") for call in calls]
-    return store.save_run(DB_PATH, saved, run_id=run_id, correction=correction)
+    return store.save_run(DB_PATH, saved, run_id=run_id, correction=correction, intake=reservation)
 
 
 def _get_run(run_id: str) -> SavedClaimResponse:
@@ -407,6 +460,7 @@ def _evaluate_upload(
     vision: VisionResult | None,
     *, correction: tuple[str, int, str] | None = None, parent: SavedClaimResponse | None = None,
     audio_file: tuple[bytes, str | None] | None = None,
+    reservation: store.IntakeReservation | None = None,
 ) -> tuple[UploadedClaimResponse, str]:
     # A corrected estimate reuses the already validated attachment. The vault
     # contains its sanitized display copy; its bytes can differ from the upload.
@@ -463,6 +517,7 @@ def _evaluate_upload(
             stored_paths.append(path)
             try:
                 estimate = read_pdf_estimate(path, attachment_id=attachment_id, model_stages=model_stages)
+                estimate = replace(estimate, content_sha256=sha256(estimate_file[0]).hexdigest())
                 reason = None
             except DocumentError as exc:
                 estimate = None
@@ -479,7 +534,7 @@ def _evaluate_upload(
             rerun_facts = [item for item in result.evidence_store.evidences if item.source_type != "pdf"]
             if rerun_facts != original_facts:
                 raise HTTPException(409, detail={"code": "original_claim_changed"})
-        return result, _verify_and_save(evaluation, result, model_stages, correction)
+        return result, _verify_and_save(evaluation, result, model_stages, correction, reservation)
     except Exception:
         for path in stored_paths:
             path.unlink(missing_ok=True)

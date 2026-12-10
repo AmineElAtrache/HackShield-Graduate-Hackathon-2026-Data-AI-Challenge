@@ -5,18 +5,19 @@ from __future__ import annotations
 import hashlib
 import json
 import xml.etree.ElementTree as ET
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Literal
 
 from .arbiter import Evidence, Signal, Snapshot, decide
-from .fixtures import Claim, Estimate, SourceSpan, load_claims, load_clauses, load_policies, read_estimate
+from .fixtures import Claim, Estimate, SourceSpan, load_claims, load_clauses, load_policies, load_sample_claim, read_estimate
 from .verifier import (
     AMOUNT_GAP_MIN_CENTS,
     AMOUNT_GAP_MIN_PERCENT,
     PACKET_RELIABILITY,
     STARTER_CONTRACT_SHA256,
     bodywork_parts,
+    canonical_digest,
     is_partial_scope,
 )
 
@@ -96,7 +97,7 @@ def _repair_evidence(estimate: Estimate) -> tuple[Evidence, ...]:
 
 def _reconcile(
     claim: Claim, estimate: Estimate | None, images: list[Evidence], issues: list[str],
-) -> tuple[Literal["provisional", "unrelated", "unknown"], tuple[str, ...], tuple[Signal, ...]]:
+) -> tuple[Literal["linked", "provisional", "unrelated", "unknown"], tuple[str, ...], tuple[Signal, ...]]:
     if estimate is None:
         issues.append("missing_or_unsupported_estimate")
         return "unknown", (), ()
@@ -119,12 +120,15 @@ def _reconcile(
         issues.append("repair_scope_unconfirmed")
         return "unknown", repair_ids, ()
 
-    scope_ids = ("ev-repair-scope", *related_images)
+    linked = estimate.content_sha256 is not None and estimate.content_sha256 == claim.verified_repair_sha256
+    linkage_ids = ("ev-repair-link",) if linked else ()
+    reliability = 1.0 if linked else PACKET_RELIABILITY
+    scope_ids = ("ev-repair-scope", *related_images, *linkage_ids)
     signals: list[Signal] = []
     if estimate.date < claim.incident_date:
         signals.append(
             Signal(
-                "pre_incident_estimate", 0.40, PACKET_RELIABILITY,
+                "pre_incident_estimate", 0.40, reliability,
                 ("ev-form-incident", "ev-repair-date", *scope_ids),
             )
         )
@@ -135,14 +139,16 @@ def _reconcile(
     ):
         signals.append(
             Signal(
-                "material_amount_gap", 0.35, PACKET_RELIABILITY,
+                "material_amount_gap", 0.35, reliability,
                 ("ev-form-amount", "ev-repair-total", *scope_ids),
             )
         )
-    return "provisional", (*repair_ids, *related_images), tuple(signals)
+    return "linked" if linked else "provisional", (*repair_ids, *related_images, *linkage_ids), tuple(signals)
 
 
 def get_fixture_claim(data_root: Path, claim_id: str) -> Claim:
+    if claim_id == "CLM-DEMO-001" and (data_root / "sample-claim" / "claim.json").is_file():
+        return load_sample_claim(data_root)
     claim = next((item for item in load_claims(data_root) if item.claim_id == claim_id), None)
     if claim is None:
         raise UnknownFixtureError(f"unknown synthetic claim ID: {claim_id}")
@@ -201,7 +207,7 @@ def _evaluate(
     contract_sha256 = hashlib.sha256(json.dumps(clauses, sort_keys=True).encode()).hexdigest()
     evidences = [
         Evidence(
-            "ev-form-incident", "form", "claims.json#/incident",
+            "ev-form-incident", "form", claim.incident_source,
             "The claimant supplied the incident date, type and description.",
             {
                 "evidence_kind": "declaration",
@@ -211,7 +217,7 @@ def _evaluate(
             },
         ),
         Evidence(
-            "ev-form-amount", "form", "claims.json#/estimated_amount_eur",
+            "ev-form-amount", "form", claim.amount_source,
             f"The claimant declared EUR {claim.declared_amount_cents / 100:.2f}.",
             {"evidence_kind": "declaration", "amount_cents": claim.declared_amount_cents},
         ),
@@ -275,6 +281,18 @@ def _evaluate(
             issues.append("statement_date_unclear")
 
     link, repair_ids, signals = _reconcile(claim, estimate, images, issues)
+    if link == "linked":
+        assert estimate is not None
+        evidences.append(Evidence(
+            "ev-repair-link", "pdf", estimate.source_name,
+            "The repair estimate matches the independently registered estimate for this loss.",
+            {
+                "evidence_kind": "verified_relationship",
+                "derived_from": ["ev-form-incident", "ev-repair-scope"],
+                "registered_sha256": claim.verified_repair_sha256,
+                "observed_sha256": estimate.content_sha256,
+            },
+        ))
     snapshot = Snapshot(
         claim.claim_id, tuple(evidences), link, repair_ids, tuple(issues), signals,
         ruleset_supported=contract_sha256 == STARTER_CONTRACT_SHA256,
@@ -282,29 +300,37 @@ def _evaluate(
         statement_conflicts=conflicts,
         statement_date_unclear="statement_date_unclear" in issues,
     )
-    decision = decide(snapshot)
     reconciliation_status = {
+        "linked": "confirmed_agreement",
         "provisional": "uncertain_relationship",
         "unknown": "insufficient_evidence",
         "unrelated": "unrelated_evidence",
     }[link]
-    result = {
-        "decision": decision,
-        "evidence_store": {
-            "claim_id": claim.claim_id,
-            "domain": "auto",
-            "evidences": [asdict(entry) for entry in evidences],
-            "fraud": {"score": snapshot.score, "signals": [signal.code for signal in signals]},
-            "consistency": {
-                "status": "inconsistent" if signals else "ambiguous" if issues else "consistent",
-                "issues": [*snapshot.issues, *(signal.code for signal in signals)],
-            },
-            "findings": [{
-                "kind": "repair_packet_reconciliation",
-                "status": "material_contradiction" if signals else reconciliation_status,
-                "attachment_relationship": link,
-                "evidence_ids": ["ev-form-incident", *repair_ids],
-            }],
+    evidence_store = {
+        "claim_id": claim.claim_id,
+        "domain": "auto",
+        "evidences": [asdict(entry) for entry in evidences],
+        "fraud": {"score": snapshot.score, "signals": [signal.code for signal in signals]},
+        "consistency": {
+            "status": "inconsistent" if signals else "ambiguous" if issues else "consistent",
+            "issues": [*snapshot.issues, *(signal.code for signal in signals)],
         },
+        "findings": [{
+            "finding_id": "finding-repair-packet",
+            "kind": "repair_packet_reconciliation",
+            "status": "material_contradiction" if signals else reconciliation_status,
+            "attachment_relationship": link,
+            "evidence_ids": ["ev-form-incident", *repair_ids],
+        }],
     }
+    snapshot = replace(
+        snapshot, snapshot_id=bind_snapshot(evidence_store, contract_sha256, profile),
+    )
+    result = {"decision": decide(snapshot), "evidence_store": evidence_store}
     return PreparedEvaluation(snapshot, contract_sha256, result)
+
+
+def bind_snapshot(evidence_store: dict, contract_sha256: str, profile: str) -> str:
+    return "snap-" + canonical_digest({
+        "evidence_store": evidence_store, "contract_sha256": contract_sha256, "profile": profile,
+    })

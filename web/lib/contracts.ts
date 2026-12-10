@@ -82,6 +82,7 @@ export interface ClaimRun {
   created_at: string;
   decision: {
     claim_id: string;
+    snapshot_id?: string;
     decision: "covered" | "not_covered" | "undetermined";
     route: Route;
     route_reasons: string[];

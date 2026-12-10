@@ -5,9 +5,10 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
+from hashlib import sha256
 from pathlib import Path
 from typing import Any, Literal
 
@@ -21,6 +22,9 @@ class Claim:
     description: str
     declared_amount_cents: int
     attachments: tuple[Path, ...]
+    incident_source: str = "claims.json#/incident"
+    amount_source: str = "claims.json#/estimated_amount_eur"
+    verified_repair_sha256: str | None = None
 
 
 @dataclass(frozen=True)
@@ -54,6 +58,25 @@ class Estimate:
     date_span: SourceSpan | None = None
     total_span: SourceSpan | None = None
     scope_span: SourceSpan | None = None
+    content_sha256: str | None = None
+
+
+def load_sample_claim(data_root: Path) -> Claim:
+    data_root = data_root.resolve()
+    directory = data_root / "sample-claim"
+    row = json.loads((directory / "claim.json").read_text(encoding="utf-8-sig"), parse_float=Decimal)
+    incident = row["incident"]
+    return Claim(
+        claim_id=_text(row["claim_id"], "claim_id"),
+        policy_id=_text(row["policy"]["policy_id"], "policy_id"),
+        incident_date=_date(incident["date"], "incident.date"),
+        incident_type="collision",
+        description=_text(incident["description"], "incident.description"),
+        declared_amount_cents=_cents(incident["estimated_amount_eur"], "incident.estimated_amount_eur"),
+        attachments=tuple(_attachment(item["path"], directory, data_root) for item in row["attachments"]),
+        incident_source="claim.json#/incident",
+        amount_source="claim.json#/incident/estimated_amount_eur",
+    )
 
 
 class EstimateParseError(ValueError):
@@ -127,6 +150,11 @@ def load_claims(data_root: Path) -> list[Claim]:
         attachments = row.get("attachments")
         if not isinstance(incident, dict) or not isinstance(attachments, list):
             raise ValueError(f"{claim_id} requires an incident and an attachments array")
+        verified_repair = row.get("verified_same_loss_repair_sha256")
+        if verified_repair is not None and (
+            not isinstance(verified_repair, str) or not re.fullmatch(r"[a-f0-9]{64}", verified_repair)
+        ):
+            raise ValueError(f"{claim_id} has an invalid verified repair digest")
         claims.append(
             Claim(
                 claim_id=claim_id,
@@ -136,6 +164,7 @@ def load_claims(data_root: Path) -> list[Claim]:
                 description=_text(incident.get("description"), "incident.description"),
                 declared_amount_cents=_cents(row.get("estimated_amount_eur"), "estimated_amount_eur"),
                 attachments=tuple(_attachment(path, source_dir, data_root) for path in attachments),
+                verified_repair_sha256=verified_repair,
             )
         )
         seen_ids.add(claim_id)
@@ -177,7 +206,9 @@ def load_clauses(data_root: Path) -> dict[str, str]:
 
 
 def read_estimate(path: Path) -> Estimate:
-    return parse_labeled_estimate([(None, path.read_text(encoding="utf-8-sig"))], path.name)
+    content = path.read_bytes()
+    estimate = parse_labeled_estimate([(None, content.decode("utf-8-sig"))], path.name)
+    return replace(estimate, content_sha256=sha256(content).hexdigest())
 
 
 def parse_labeled_estimate(

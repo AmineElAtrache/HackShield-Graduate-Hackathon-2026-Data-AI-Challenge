@@ -97,7 +97,6 @@ th { background: #f0efff; }
 .intake-run-row .button { padding: 6px 9px; font-size: 12px; }
 .intake-note, .dashboard-intake .form-error { margin-top: 7px; font-size: 13px; overflow-wrap: anywhere; }
 .intake-note button { background: none; border: 0; font-size: inherit; color: var(--primary); cursor: pointer; padding: 2px 3px; text-decoration: underline; }
-.visually-hidden { position: absolute; clip: rect(0,0,0,0); clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; white-space: nowrap; }
 .photo-dialog { width: min(900px, 96vw); border: 1px solid var(--line); border-radius: 14px; background: #faf9ff; padding: 12px; }
 .photo-dialog::backdrop { background: #0b1021bc; }
 .photo-dialog-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }

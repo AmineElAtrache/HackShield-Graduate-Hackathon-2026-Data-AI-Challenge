@@ -18,6 +18,8 @@ const inputErrors: Record<number, string> = {
 };
 
 const attachmentErrors: Record<string, string> = {
+  intake_in_progress: "This submission is already running. Try again in a moment to open the saved claim.",
+  idempotency_key_reused: "The previous submission had different details. Submit this claim again.",
   wav_required: "The voice note must be a WAV file. " + wavHelp,
   wav_pcm_required: "The voice note must be uncompressed PCM. " + wavHelp,
   wav_format_unsupported: "The voice note must be mono 16-bit PCM at 16 or 24 kHz. " + wavHelp,
@@ -62,6 +64,7 @@ export default function IntakeForm({ fixtureId }: { fixtureId?: string }) {
   const router = useRouter();
   const fileInput = useRef<HTMLInputElement>(null);
   const photoDialog = useRef<HTMLDialogElement>(null);
+  const retry = useRef<{ key: string; fixture: FormDataEntryValue | null; files: (File | null)[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [photo, setPhoto] = useState<File | null>(null);
@@ -114,6 +117,11 @@ export default function IntakeForm({ fixtureId }: { fixtureId?: string }) {
     const payload = { fixture_id: fields.get("fixture_id") };
 
     try {
+      const files = [estimate, photo, vision, audio];
+      if (retry.current?.fixture !== payload.fixture_id || !files.every((file, index) => retry.current?.files[index] === file)) {
+        retry.current = { key: crypto.randomUUID(), fixture: payload.fixture_id, files };
+      }
+      const headers = { "Idempotency-Key": retry.current.key };
       let response: Response;
       if (vision && !photo) throw new Error("Choose the vehicle photo for this vision result.");
       if (estimate || photo || audio) {
@@ -125,17 +133,18 @@ export default function IntakeForm({ fixtureId }: { fixtureId?: string }) {
         if (photo) upload.set("photo", photo);
         if (audio) upload.set("audio", audio);
         if (visionJson !== undefined) upload.set("vision_json", visionJson);
-        response = await fetch("/api/claims/upload", { method: "POST", body: upload });
+        response = await fetch("/api/claims/upload", { method: "POST", headers, body: upload });
       } else {
         response = await fetch("/api/claims", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { ...headers, "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
       }
       if (!response.ok) {
         const body = await response.json().catch(() => null) as { detail?: { code?: string } } | null;
         const code = body?.detail?.code;
+        if (code === "idempotency_key_reused") retry.current = null;
         throw new Error((code && attachmentErrors[code]) ||
           inputErrors[response.status] || "Evaluation failed. Check that the local API is running.");
       }
@@ -164,7 +173,7 @@ export default function IntakeForm({ fixtureId }: { fixtureId?: string }) {
           <p>or</p>
           <input
             ref={fileInput}
-            className="visually-hidden"
+            className="sr-only"
             type="file"
             aria-label="Claim evidence files"
             accept="image/jpeg,image/png,image/webp,application/pdf,application/json,audio/wav,.jpg,.jpeg,.png,.webp,.pdf,.json,.wav"
