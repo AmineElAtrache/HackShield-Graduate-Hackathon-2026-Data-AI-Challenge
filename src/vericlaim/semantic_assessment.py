@@ -49,11 +49,12 @@ def assessment_enabled() -> bool:
 
 def assess_claim(
     run_id: str, snapshot: Snapshot, contract_sha256: str, baseline: dict,
+    approved_clauses: dict[str, str] | None = None,
 ) -> SemanticAssessment:
     if contract_sha256 != STARTER_CONTRACT_SHA256:
         raise model_gateway.ModelGatewayError("model_contract_unsupported")
     facts = make_request(run_id, snapshot, contract_sha256, baseline)["snapshot"]
-    approved = {clause_id: APPROVED_CLAUSES[clause_id] for clause_id in facts["clause_ids"]}
+    approved = approved_clauses or {clause_id: APPROVED_CLAUSES[clause_id] for clause_id in facts["clause_ids"]}
     assessment = model_gateway.complete_structured(
         "contract", AssessmentInput(facts=facts, approved_clauses=approved), SemanticAssessment,
         instructions=ASSESSMENT_INSTRUCTIONS + "\n" + CLAUSE_INSTRUCTIONS,

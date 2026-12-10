@@ -8,7 +8,8 @@ from uuid import uuid4
 from fastapi import HTTPException, Request
 from PIL import Image, ImageOps
 
-from .contracts import PhotoIntakeResponse
+from .audio import MAX_AUDIO_BYTES, AudioError, validate_wav
+from .contracts import AudioIntakeResponse, PhotoIntakeResponse
 from .documents import MAX_PDF_BYTES
 from .vision import VisionResult
 
@@ -38,8 +39,34 @@ def check_upload_envelope(request: Request) -> None:
         raise HTTPException(400, detail={"code": "invalid_content_length"}) from None
 
     multipart_overhead = MAX_CLAIM_JSON_BYTES + MAX_VISION_JSON_BYTES + 4096
-    if size > MAX_PDF_BYTES + MAX_PHOTO_BYTES + multipart_overhead:
+    if size > MAX_PDF_BYTES + MAX_PHOTO_BYTES + MAX_AUDIO_BYTES + multipart_overhead:
         raise HTTPException(413, detail={"code": "upload_too_large"})
+
+
+def store_audio(vault: Path, content: bytes, content_type: str | None) -> tuple[AudioIntakeResponse, Path]:
+    if content_type not in (None, "application/octet-stream", "audio/wav", "audio/x-wav", "audio/wave"):
+        raise HTTPException(415, detail={"code": "wav_required"})
+    try:
+        info = validate_wav(content)
+    except AudioError as exc:
+        status = 413 if exc.code in {"audio_too_large", "audio_too_long"} else 422
+        raise HTTPException(status, detail={"code": exc.code}) from None
+
+    attachment_id = f"att-{uuid4().hex}"
+    vault.mkdir(parents=True, exist_ok=True)
+    destination = vault / f"{attachment_id}.wav"
+    with destination.open("xb") as attachment:
+        try:
+            attachment.write(content)
+        except OSError:
+            attachment.close()
+            destination.unlink(missing_ok=True)
+            raise
+    metadata = AudioIntakeResponse(
+        attachment_id=attachment_id, content_type="audio/wav",
+        sample_rate=info.sample_rate, duration_ms=info.duration_ms,
+    )
+    return metadata, destination
 
 
 def store_pdf(vault: Path, content: bytes, content_type: str | None) -> tuple[str, Path]:

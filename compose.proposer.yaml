@@ -5,6 +5,10 @@ services:
     command: ["relay"]
     environment:
       OLLAMA_PORT: ${VERICLAIM_RELAY_OLLAMA_PORT:-11435}
+      # "meta" forwards only validated proposal requests to api.meta.ai and adds the key.
+      VERICLAIM_RELAY_PROVIDER: ${VERICLAIM_RELAY_PROVIDER:-ollama}
+      VERICLAIM_META_MODEL: ${VERICLAIM_META_MODEL:-muse-wonder-1.0}
+      META_API_KEY: ${META_API_KEY:-}
     read_only: true
     # The fresh named volume is root-owned. The relay creates just its socket.
     user: "0:0"
@@ -25,6 +29,11 @@ services:
     environment:
       VERICLAIM_MODEL_MODE: local
       VERICLAIM_OLLAMA_MODEL: qwen3.5:4b
+      VERICLAIM_PROPOSER_PROVIDER: ${VERICLAIM_PROPOSER_PROVIDER:-ollama}
+      VERICLAIM_META_MODEL: ${VERICLAIM_META_MODEL:-muse-wonder-1.0}
+      VERICLAIM_HOSTED_REASONING_EFFORT: ${VERICLAIM_HOSTED_REASONING_EFFORT:-high}
+      VERICLAIM_HOSTED_INPUT_USD_PER_MTOK: ${VERICLAIM_HOSTED_INPUT_USD_PER_MTOK:-}
+      VERICLAIM_HOSTED_OUTPUT_USD_PER_MTOK: ${VERICLAIM_HOSTED_OUTPUT_USD_PER_MTOK:-}
     volumes: ["model-socket:/run/provider:ro"]
     tmpfs: ["/tmp:size=32m,mode=1777"]
     stdin_open: true

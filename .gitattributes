@@ -2,4 +2,5 @@
 demo/*.pdf binary
 demo/*.webp binary
 demo/*.webm binary
+demo/audio/*.wav binary
 web/public/damage-sample.webp binary

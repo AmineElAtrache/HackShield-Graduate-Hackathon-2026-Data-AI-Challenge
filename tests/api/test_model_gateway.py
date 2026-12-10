@@ -37,17 +37,38 @@ def gateway_environment(monkeypatch):
         "VERICLAIM_OLLAMA_BASE_URL",
         "VERICLAIM_ALLOW_HOSTED",
         "VERICLAIM_HOSTED_MAX_CALLS",
+        "VERICLAIM_HOSTED_PROVIDER",
+        "VERICLAIM_HOSTED_REASONING_EFFORT",
+        "VERICLAIM_HOSTED_INPUT_USD_PER_MTOK",
+        "VERICLAIM_HOSTED_OUTPUT_USD_PER_MTOK",
+        "VERICLAIM_META_MODEL",
+        "VERICLAIM_OPENAI_MODEL",
         "OPENAI_API_KEY",
+        "META_API_KEY",
     ):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(model_gateway, "_hosted_calls", 0)
 
 
-def allow_hosted(monkeypatch, budget="2"):
+def allow_hosted(monkeypatch, budget="2", provider="openai"):
     monkeypatch.setenv("VERICLAIM_MODEL_MODE", "hosted")
     monkeypatch.setenv("VERICLAIM_ALLOW_HOSTED", "1")
     monkeypatch.setenv("VERICLAIM_HOSTED_MAX_CALLS", budget)
-    monkeypatch.setenv("OPENAI_API_KEY", "test-only-value")
+    monkeypatch.setenv("VERICLAIM_HOSTED_PROVIDER", provider)
+    monkeypatch.setenv("META_API_KEY" if provider == "meta" else "OPENAI_API_KEY", "test-only-value")
+
+
+def meta_result(payload, *, status="completed", extra_items=()):
+    text = payload if isinstance(payload, str) else json.dumps(payload)
+    return {
+        "status": status,
+        "output": [
+            {"type": "reasoning", "summary": []},
+            *extra_items,
+            {"type": "message", "role": "assistant", "content": [{"type": "output_text", "text": text}]},
+        ],
+        "usage": {"input_tokens": 900, "output_tokens": 400},
+    }
 
 
 def probe():
@@ -220,3 +241,100 @@ def test_invalid_hosted_responses_do_not_trigger_another_provider(monkeypatch, r
     with pytest.raises(ModelGatewayError, match="^model_invalid_response$"):
         probe()
     assert len(calls) == 1 and calls[0].startswith("openai/")
+
+
+def test_meta_provider_sends_responses_request_with_strict_schema_and_effort(monkeypatch):
+    allow_hosted(monkeypatch, provider="meta")
+    monkeypatch.setenv("VERICLAIM_HOSTED_INPUT_USD_PER_MTOK", "1")
+    monkeypatch.setenv("VERICLAIM_HOSTED_OUTPUT_USD_PER_MTOK", "4")
+    calls = []
+
+    def capture(**options):
+        calls.append(options)
+        return meta_result({"accepted": True})
+
+    monkeypatch.setattr(model_gateway, "_completion", lambda **_: pytest.fail("LiteLLM used for Meta"))
+    monkeypatch.setattr(model_gateway, "_responses", capture)
+    with model_gateway.capture_calls() as attempts:
+        assert probe().accepted is True
+    (request,) = calls
+    assert request["api_base"] == "https://api.meta.ai/v1"
+    assert request["api_key"] == "test-only-value"
+    assert request["timeout"] == model_gateway.HOSTED_TIMEOUT_SECONDS == 30
+    body = request["body"]
+    assert body["model"] == "muse-wonder-1.0"
+    assert body["reasoning"] == {"effort": "high"}
+    assert body["store"] is False and body["stream"] is False
+    assert body["text"]["format"] == {
+        "type": "json_schema", "name": "FakeResult",
+        "schema": FakeResult.model_json_schema(), "strict": True,
+    }
+    assert body["instructions"] == "Return an acceptance result."
+    (message,) = body["input"]
+    assert message["role"] == "user"
+    assert json.loads(message["content"][0]["text"]) == {"claim_id": "CLM-SYN-001"}
+    assert not {"tools", "tool_choice", "previous_response_id"} & body.keys()
+    (attempt,) = attempts
+    assert (attempt.provider, attempt.model, attempt.status) == ("meta", "meta/muse-wonder-1.0", "ok")
+    assert (attempt.prompt_tokens, attempt.completion_tokens) == (900, 400)
+    assert attempt.estimated_provider_cost_usd == pytest.approx(0.0025)
+
+
+def test_meta_reasoning_effort_is_configurable_and_rejects_none(monkeypatch):
+    allow_hosted(monkeypatch, provider="meta")
+    monkeypatch.setenv("VERICLAIM_HOSTED_REASONING_EFFORT", "medium")
+    bodies = []
+    monkeypatch.setattr(
+        model_gateway, "_responses",
+        lambda **options: bodies.append(options["body"]) or meta_result({"accepted": True}),
+    )
+    assert probe().accepted
+    assert bodies[0]["reasoning"] == {"effort": "medium"}
+
+    monkeypatch.setenv("VERICLAIM_HOSTED_REASONING_EFFORT", "none")
+    with pytest.raises(ModelGatewayError, match="^model_config_invalid$"):
+        probe()
+
+
+def test_meta_requires_its_own_key(monkeypatch):
+    allow_hosted(monkeypatch, provider="meta")
+    monkeypatch.delenv("META_API_KEY")
+    monkeypatch.setenv("OPENAI_API_KEY", "other-provider-key")
+    monkeypatch.setattr(model_gateway, "_responses", lambda **_: pytest.fail("Unexpected request"))
+    with pytest.raises(ModelGatewayError, match="^hosted_not_authorized$"):
+        probe()
+
+
+@pytest.mark.parametrize(
+    "result",
+    [
+        meta_result("{bad"),
+        meta_result({"accepted": "true"}),
+        meta_result({"accepted": True}, status="incomplete"),
+        meta_result({"accepted": True}, extra_items=[{"type": "function_call", "name": "x", "arguments": "{}"}]),
+        meta_result({"accepted": True}, extra_items=[
+            {"type": "message", "content": [{"type": "output_text", "text": "{}"}]},
+        ]),
+    ],
+)
+def test_invalid_meta_responses_do_not_fall_back(monkeypatch, result):
+    allow_hosted(monkeypatch, provider="meta")
+    calls = []
+    monkeypatch.setattr(model_gateway, "_responses", lambda **options: calls.append(options) or result)
+    monkeypatch.setattr(model_gateway, "_completion", lambda **_: pytest.fail("Unexpected fallback"))
+    with pytest.raises(ModelGatewayError, match="^model_invalid_response$"):
+        probe()
+    assert len(calls) == 1
+
+
+def test_meta_timeout_falls_back_to_local(monkeypatch):
+    allow_hosted(monkeypatch, provider="meta")
+
+    def timeout(**_):
+        raise TimeoutError
+
+    monkeypatch.setattr(model_gateway, "_responses", timeout)
+    monkeypatch.setattr(model_gateway, "_completion", lambda **options: sdk_result({"accepted": True}))
+    with model_gateway.capture_calls() as attempts:
+        assert probe().accepted
+    assert [(a.provider, a.status) for a in attempts] == [("meta", "model_timeout"), ("ollama", "ok")]

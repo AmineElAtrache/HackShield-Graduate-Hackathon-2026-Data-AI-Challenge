@@ -102,6 +102,12 @@ export interface ClaimRun {
     reason: string | null;
   } | null;
   photo?: PhotoAttachment | null;
+  audio?: {
+    attachment_id: string;
+    content_type: "audio/wav";
+    sample_rate: 16000 | 24000;
+    duration_ms: number;
+  } | null;
   review: ReviewState | null;
   predecessor_run_id?: string | null;
   successor_run_id?: string | null;
@@ -126,7 +132,35 @@ export interface ClaimRun {
     applicable_clause_ids: string[];
     material_conflicts: string[];
   } | null;
+  retrieval?: RetrievalReport | null;
 }
+
+export type RetrievalMethod = "bm25" | "dense" | "hybrid";
+
+export interface RetrievalReport {
+  status: "retrieved" | "retrieval_miss";
+  method: RetrievalMethod;
+  requested_method: RetrievalMethod;
+  corpus_sha256: string;
+  top_k: number;
+  hits: {
+    clause_id: string;
+    title: string;
+    rank: number;
+    score: number;
+    bm25_rank: number | null;
+    dense_rank: number | null;
+  }[];
+  approved_clause_ids: string[];
+  missing_clause_ids: string[];
+  duration_ms: number;
+}
+
+export const retrievalMethodLabels: Record<RetrievalMethod, string> = {
+  bm25: "BM25",
+  dense: "E5 dense",
+  hybrid: "BM25 + E5 (RRF)",
+};
 
 export const routeLabels: Record<Route, string> = {
   automatic: "Automatic",

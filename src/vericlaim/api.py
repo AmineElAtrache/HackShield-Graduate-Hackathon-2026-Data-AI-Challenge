@@ -12,8 +12,9 @@ from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 
-from . import intake, store
+from . import intake, retrieval, store
 from .arbiter import Evidence
+from .audio import MAX_AUDIO_BYTES, statement_evidence, transcribe
 from .contracts import (
     EstimateCorrection,
     DraftLetterResponse,
@@ -37,7 +38,7 @@ from .model_proposal import propose_decision
 from .pipeline import PreparedEvaluation, UnknownFixtureError, get_fixture_claim, prepare_claim, prepare_uploaded_claim
 from .semantic_assessment import assess_claim, assessment_enabled
 from .verification_runner import VerifierUnavailable, verify_decision
-from .verifier import VerificationError
+from .verifier import VerificationError, make_request
 from .vision import VisionResult, vision_evidence
 
 
@@ -109,6 +110,14 @@ def evaluate_fixture(request: FixtureClaimRequest, response: Response) -> Fixtur
                                 "type": "string",
                                 "description": "Optional VisionResult v1 JSON from the external specialist.",
                             },
+                            "audio": {
+                                "type": "string",
+                                "format": "binary",
+                                "description": (
+                                    "Claimant voice note: mono 16-bit PCM WAV at 16 or 24 kHz, at most "
+                                    "120 seconds. Synthetic recordings only."
+                                ),
+                            },
                         },
                     }
                 }
@@ -120,19 +129,21 @@ async def upload_evidence(request: Request, response: Response) -> UploadedClaim
     """Evaluate a fixture with a replacement estimate, a photo, or both."""
     intake.check_upload_envelope(request)
     async with request.form(
-        max_files=2, max_fields=2, max_part_size=intake.MAX_VISION_JSON_BYTES,
+        max_files=3, max_fields=2, max_part_size=intake.MAX_VISION_JSON_BYTES,
     ) as form:
         claim_json = form.get("claim_json")
         estimate = form.get("estimate")
         photo = form.get("photo")
+        audio = form.get("audio")
         vision_json = form.get("vision_json")
         if (
-            set(form) - {"claim_json", "estimate", "photo", "vision_json"}
+            set(form) - {"claim_json", "estimate", "photo", "audio", "vision_json"}
             or len(form.multi_items()) != len(form)
             or not isinstance(claim_json, str)
-            or (estimate is None and photo is None)
+            or (estimate is None and photo is None and audio is None)
             or (estimate is not None and not isinstance(estimate, UploadFile))
             or (photo is not None and not isinstance(photo, UploadFile))
+            or (audio is not None and not isinstance(audio, UploadFile))
             or (vision_json is not None and not isinstance(vision_json, str))
         ):
             raise HTTPException(422, detail={"code": "invalid_upload_fields"})
@@ -154,7 +165,10 @@ async def upload_evidence(request: Request, response: Response) -> UploadedClaim
 
         estimate_file = (await estimate.read(intake.MAX_PDF_BYTES + 1), estimate.content_type) if estimate else None
         photo_file = (await photo.read(intake.MAX_PHOTO_BYTES + 1), photo.content_type) if photo else None
-        result, run_id = await run_in_threadpool(_evaluate_upload, claim, estimate_file, photo_file, vision)
+        audio_file = (await audio.read(MAX_AUDIO_BYTES + 1), audio.content_type) if audio else None
+        result, run_id = await run_in_threadpool(
+            _evaluate_upload, claim, estimate_file, photo_file, vision, audio_file=audio_file,
+        )
     _set_run_headers(response, run_id)
     return result
 
@@ -174,6 +188,7 @@ def _verify_and_save(
     stages = dict(model_stages or {})
     assessment = None
     rejection = None
+    retrieval_report = None
     try:
         public_evidence = result["evidence_store"]
         if (
@@ -183,10 +198,19 @@ def _verify_and_save(
             raise VerificationError("evidence_mismatch")
         baseline = result["decision"]
         receipt = None
+        approved_clauses = None
+        if model_enabled() and (method := retrieval.retrieval_method()):
+            projection = make_request(
+                run_id, evaluation.snapshot, evaluation.contract_sha256, baseline,
+            )["snapshot"]
+            approved_clauses, retrieval_report = retrieval.select_clauses(
+                evaluation.snapshot, projection, baseline, method,
+            )
+            stages["retrieval"] = retrieval_report.status
         if model_enabled():
             try:
                 candidate = propose_decision(
-                    run_id, evaluation.snapshot, evaluation.contract_sha256, baseline,
+                    run_id, evaluation.snapshot, evaluation.contract_sha256, baseline, approved_clauses,
                 )
                 candidate = DecisionResponse.model_validate(candidate).model_dump(mode="json")
                 receipt = verify_decision(
@@ -208,7 +232,9 @@ def _verify_and_save(
             )
         if model_enabled() and assessment_enabled():
             try:
-                assessment = assess_claim(run_id, evaluation.snapshot, evaluation.contract_sha256, baseline)
+                assessment = assess_claim(
+                    run_id, evaluation.snapshot, evaluation.contract_sha256, baseline, approved_clauses,
+                )
             except ModelGatewayError as exc:
                 stages["contract"] = exc.code
             else:
@@ -218,6 +244,8 @@ def _verify_and_save(
     except VerifierUnavailable:
         raise HTTPException(503, detail={"code": "verifier_unavailable"}) from None
     saved = {**result, "verification": receipt}
+    if retrieval_report is not None:
+        saved["retrieval"] = retrieval_report.model_dump(mode="json")
     if assessment is not None:
         saved["semantic_assessment"] = assessment.model_dump(mode="json")
     if stages:
@@ -318,6 +346,8 @@ def download_attachment(run_id: str, attachment_id: str) -> FileResponse:
         content_type = saved.photo.content_type
         extension = intake.PHOTO_EXTENSIONS[content_type]
         filename = None
+    elif saved.audio is not None and saved.audio.attachment_id == attachment_id:
+        content_type, extension, filename = "audio/wav", ".wav", None
     else:
         raise HTTPException(404, detail={"code": "attachment_not_found"})
     path = VAULT_ROOT / f"{attachment_id}{extension}"
@@ -350,10 +380,12 @@ def _evaluate_upload(
     photo_file: tuple[bytes, str | None] | None,
     vision: VisionResult | None,
     *, correction: tuple[str, int, str] | None = None, parent: SavedClaimResponse | None = None,
+    audio_file: tuple[bytes, str | None] | None = None,
 ) -> tuple[UploadedClaimResponse, str]:
     # A corrected estimate reuses the already validated attachment. The vault
     # contains its sanitized display copy; its bytes can differ from the upload.
     photo = parent.photo if parent else None
+    audio = parent.audio if parent else None
     document = None
     stored_paths: list[Path] = []
     model_stages: dict[str, str] = {}
@@ -362,6 +394,21 @@ def _evaluate_upload(
             content, content_type = photo_file
             photo, path = intake.store_photo(VAULT_ROOT, content, content_type, vision)
             stored_paths.append(path)
+
+        statement = None
+        if parent:
+            statement = next((Evidence(**item.model_dump()) for item in parent.evidence_store.evidences
+                              if item.evidence_id == "ev-audio-statement"), None)
+        elif audio_file is not None:
+            content, content_type = audio_file
+            audio, path = intake.store_audio(VAULT_ROOT, content, content_type)
+            stored_paths.append(path)
+            transcript = transcribe(content)
+            model_stages["voice_note"] = transcript.status
+            statement = statement_evidence(
+                transcript, audio.attachment_id, incident_date=claim.incident_date,
+                declared_amount_cents=claim.declared_amount_cents, incident_type=claim.incident_type,
+            )
 
         if parent:
             # Older API runs can have a validated vision sidecar without a stored photo.
@@ -380,7 +427,7 @@ def _evaluate_upload(
             photo_evidence = None
 
         if estimate_file is None:
-            evaluation = prepare_claim(DATA_ROOT, claim.claim_id, vision=photo_evidence)
+            evaluation = prepare_claim(DATA_ROOT, claim.claim_id, vision=photo_evidence, statement=statement)
         else:
             attachment_id, path = intake.store_pdf(VAULT_ROOT, *estimate_file)
             stored_paths.append(path)
@@ -393,9 +440,9 @@ def _evaluate_upload(
             document = DocumentIntakeResponse(
                 attachment_id=attachment_id, status="needs_review" if reason else "extracted", reason=reason,
             )
-            evaluation = prepare_uploaded_claim(DATA_ROOT, claim, estimate, reason, photo_evidence)
+            evaluation = prepare_uploaded_claim(DATA_ROOT, claim, estimate, reason, photo_evidence, statement)
         result = UploadedClaimResponse.model_validate({
-            **evaluation.result, "document": document, "photo": photo,
+            **evaluation.result, "document": document, "photo": photo, "audio": audio,
         })
         if parent:
             original_facts = [item for item in parent.evidence_store.evidences if item.source_type != "pdf"]

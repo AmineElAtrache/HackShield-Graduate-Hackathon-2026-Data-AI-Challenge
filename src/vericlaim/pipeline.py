@@ -153,14 +153,18 @@ def evaluate_claim(data_root: Path, claim_id: str) -> dict:
     return prepare_claim(data_root, claim_id).result
 
 
-def prepare_claim(data_root: Path, claim_id: str, *, vision: Evidence | None = None) -> PreparedEvaluation:
+def prepare_claim(
+    data_root: Path, claim_id: str, *, vision: Evidence | None = None, statement: Evidence | None = None,
+) -> PreparedEvaluation:
     claim = get_fixture_claim(data_root, claim_id)
-    return _evaluate(data_root, claim, _read_fixture_estimate(claim), profile="fixture", vision=vision)
+    return _evaluate(
+        data_root, claim, _read_fixture_estimate(claim), profile="fixture", vision=vision, statement=statement,
+    )
 
 
 def prepare_uploaded_claim(
     data_root: Path, claim: Claim, estimate: Estimate | None, document_reason: str | None,
-    vision: Evidence | None = None,
+    vision: Evidence | None = None, statement: Evidence | None = None,
 ) -> PreparedEvaluation:
     profile = "native_pdf"
     if estimate is not None and any(
@@ -168,7 +172,9 @@ def prepare_uploaded_claim(
         for span in (estimate.date_span, estimate.scope_span, estimate.total_span)
     ):
         profile = "ocr_pdf"
-    return _evaluate(data_root, claim, (estimate, document_reason), profile=profile, vision=vision)
+    return _evaluate(
+        data_root, claim, (estimate, document_reason), profile=profile, vision=vision, statement=statement,
+    )
 
 
 def _read_fixture_estimate(claim: Claim) -> tuple[Estimate | None, str | None]:
@@ -187,6 +193,7 @@ def _evaluate(
     data_root: Path, claim: Claim, document: tuple[Estimate | None, str | None], *,
     profile: Literal["fixture", "native_pdf", "ocr_pdf"],
     vision: Evidence | None = None,
+    statement: Evidence | None = None,
 ) -> PreparedEvaluation:
     estimate, document_reason = document
     policy = load_policies(data_root).get(claim.policy_id)
@@ -256,12 +263,20 @@ def _evaluate(
         evidences.extend(_repair_evidence(estimate))
     if document_reason:
         issues.append(document_reason)
+    conflicts: tuple[str, ...] = ()
+    if statement is not None:
+        evidences.append(statement)
+        conflicts = tuple(statement.attributes["conflicts"])
+        if statement.attributes["status"] != "transcribed":
+            issues.append(f"statement_{statement.attributes['status']}")
+        issues.extend(conflicts)
 
     link, repair_ids, signals = _reconcile(claim, estimate, images, issues)
     snapshot = Snapshot(
         claim.claim_id, tuple(evidences), link, repair_ids, tuple(issues), signals,
         ruleset_supported=contract_sha256 == STARTER_CONTRACT_SHA256,
         profile=profile,
+        statement_conflicts=conflicts,
     )
     decision = decide(snapshot)
     reconciliation_status = {

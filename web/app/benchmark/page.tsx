@@ -1,8 +1,30 @@
 import Link from "next/link";
 import { benchmarkCases, benchmarkMetrics } from "../../lib/dashboard-data";
 import comparison from "../../../results/claim-comparison.json";
+import retrievalReport from "../../../results/retrieval.json";
 
 export const metadata = { title: "Model benchmark" };
+
+type RankedMetrics = {
+  status: string;
+  recall_at_1?: number;
+  recall_at_3?: number;
+  recall_at_5?: number;
+  mrr_at_10?: number;
+  missed_exclusions_at_5?: number;
+  queries_with_exclusions?: number;
+  latency_ms_p50?: number;
+};
+
+const retrievalRows: [string, RankedMetrics][] = [
+  ["BM25", retrievalReport.methods.bm25],
+  ["E5 dense", retrievalReport.methods.dense],
+  ["BM25 + E5 (RRF)", retrievalReport.methods.hybrid],
+];
+
+function score(value: number | undefined): string {
+  return value === undefined ? "—" : value.toFixed(3);
+}
 
 export default function BenchmarkPage() {
   const metrics = benchmarkMetrics;
@@ -54,6 +76,23 @@ export default function BenchmarkPage() {
               <td>{name === "assisted" ? cohort.arms.assisted.stage_counts["proposal:verified"] + " / " + m.attempted : "—"}</td>
               <td>{(m.latency_ms.p95 / 1000).toFixed(2)} s</td></tr>;
           }))}</tbody>
+        </table></div>
+      </section>
+      <section className="panel" aria-labelledby="retrieval-results">
+        <h2 id="retrieval-results">Clause retrieval</h2>
+        <p>{retrievalReport.queries} labeled queries over a {retrievalReport.clauses}-clause synthetic policy. One
+          author wrote the labels, and the query builder was revised once after the first measurement, so these
+          figures are optimistic. Sending every clause ({retrievalReport.methods.exhaustive.clauses_sent} clauses,
+          {" "}{retrievalReport.methods.exhaustive.context_chars.toLocaleString("en-GB")} characters) remains the fallback.</p>
+        <div className="table-wrap"><table>
+          <thead><tr><th>Method</th><th>Recall@1</th><th>Recall@3</th><th>Recall@5</th><th>MRR@10</th>
+            <th>Missed exclusions (top 5)</th><th>p50 latency</th></tr></thead>
+          <tbody>{retrievalRows.map(([name, m]) => m.status === "measured" ? (
+            <tr key={name}><td>{name}</td><td>{score(m.recall_at_1)}</td><td>{score(m.recall_at_3)}</td>
+              <td>{score(m.recall_at_5)}</td><td>{score(m.mrr_at_10)}</td>
+              <td>{m.missed_exclusions_at_5} / {m.queries_with_exclusions}</td>
+              <td>{m.latency_ms_p50?.toFixed(1)} ms</td></tr>
+          ) : <tr key={name}><td>{name}</td><td colSpan={6}>Not measured: {m.status}</td></tr>)}</tbody>
         </table></div>
       </section>
     </>

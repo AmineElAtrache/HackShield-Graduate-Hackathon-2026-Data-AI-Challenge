@@ -1,0 +1,325 @@
+"""Validate claimant voice notes, transcribe them with Muse Voice Transcribe and extract cited facts."""
+
+from __future__ import annotations
+
+import io
+import json
+import os
+import re
+import wave
+from datetime import date
+from typing import Annotated, Literal
+from uuid import uuid4
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from .arbiter import Evidence
+
+
+MAX_AUDIO_BYTES = 5 * 1024 * 1024
+MAX_AUDIO_MS = 120_000
+SAMPLE_RATES = frozenset({16_000, 24_000})
+ASR_URL = "https://api.meta.ai/v1/asr/transcribe"
+ASR_MODEL = "muse-voice-transcribe-1.0"
+ASR_TIMEOUT_SECONDS = 45
+ASR_KEYWORDS = [
+    "constat", "devis", "pare-chocs", "portière", "aile", "collision", "franchise", "sinistre", "panne",
+]
+# An amount is a conflict only when it differs from the form by both of these margins.
+AMOUNT_CONFLICT_MIN_CENTS = 5_000
+AMOUNT_CONFLICT_MIN_PERCENT = 10
+
+ConflictCode = Literal["statement_date_conflict", "statement_amount_conflict", "statement_event_conflict"]
+
+
+class AudioError(ValueError):
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
+
+
+class WavInfo(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    sample_rate: int
+    duration_ms: int
+
+
+class Turn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    turn_id: int = Field(ge=0)
+    start_ms: int = Field(ge=0)
+    end_ms: int = Field(ge=0)
+    text: Annotated[str, Field(max_length=4000)]
+
+
+class Transcript(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["transcribed", "asr_unavailable", "asr_not_authorized", "asr_invalid_response", "asr_timeout"]
+    model: str
+    duration_ms: int | None = None
+    turns: list[Turn] = Field(default_factory=list, max_length=200)
+
+
+class StatementFact(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["incident_date", "amount_cents", "event_type"]
+    value: str | int
+    turn_id: int
+    quote: str
+
+
+def validate_wav(content: bytes) -> WavInfo:
+    if len(content) > MAX_AUDIO_BYTES:
+        raise AudioError("audio_too_large")
+    if not content.startswith(b"RIFF") or content[8:12] != b"WAVE":
+        raise AudioError("wav_required")
+    try:
+        with wave.open(io.BytesIO(content), "rb") as reader:
+            channels, width, rate, frames = (
+                reader.getnchannels(), reader.getsampwidth(), reader.getframerate(), reader.getnframes(),
+            )
+            if reader.getcomptype() != "NONE":
+                raise AudioError("wav_pcm_required")
+    except (wave.Error, EOFError):
+        raise AudioError("wav_required") from None
+    if channels != 1 or width != 2 or rate not in SAMPLE_RATES:
+        raise AudioError("wav_format_unsupported")
+    duration_ms = frames * 1000 // rate
+    if duration_ms == 0:
+        raise AudioError("audio_empty")
+    if duration_ms > MAX_AUDIO_MS:
+        raise AudioError("audio_too_long")
+    return WavInfo(sample_rate=rate, duration_ms=duration_ms)
+
+
+def hosted_audio_allowed() -> bool:
+    return os.environ.get("VERICLAIM_ALLOW_HOSTED_AUDIO") == "1" and bool(os.environ.get("META_API_KEY"))
+
+
+def _asr_post(*, content: bytes, request: dict, api_key: str, timeout: float) -> dict:
+    """Post one recording. A seam so tests can stub the provider."""
+    import httpx
+
+    with httpx.Client(trust_env=False, follow_redirects=False) as client:
+        response = client.post(
+            ASR_URL, params={"sessionId": "vericlaim-" + uuid4().hex},
+            headers={"Authorization": f"Bearer {api_key}", "Accept": "application/json"},
+            files={
+                "request": (None, json.dumps(request), "application/json"),
+                "audio": ("statement.wav", content, "audio/wav"),
+            },
+            timeout=timeout,
+        )
+    if response.status_code != 200:
+        raise AudioError("asr_unavailable")
+    try:
+        return response.json()
+    except ValueError:
+        raise AudioError("asr_invalid_response") from None
+
+
+def transcribe(content: bytes) -> Transcript:
+    if not hosted_audio_allowed():
+        return Transcript(status="asr_not_authorized", model=ASR_MODEL)
+    request = {
+        "model": ASR_MODEL, "audioEncoding": "WAV", "mode": "ENDPOINTING",
+        "languageBias": ["French", "Arabic"], "keywords": ASR_KEYWORDS,
+    }
+    try:
+        body = _asr_post(content=content, request=request, api_key=os.environ["META_API_KEY"],
+                         timeout=ASR_TIMEOUT_SECONDS)
+    except AudioError as exc:
+        return Transcript(status=exc.code, model=ASR_MODEL)
+    except Exception as exc:
+        status = "asr_timeout" if "Timeout" in type(exc).__name__ else "asr_unavailable"
+        return Transcript(status=status, model=ASR_MODEL)
+    try:
+        turns = [
+            Turn(turn_id=item["turnId"], start_ms=item["startMs"], end_ms=item["endMs"],
+                 text=item["transcript"].strip())
+            for item in body.get("turns") or []
+        ]
+        if not turns and isinstance(body.get("transcript"), str) and body["transcript"].strip():
+            turns = [Turn(turn_id=0, start_ms=0, end_ms=int(body.get("audioDurationMs") or 0),
+                          text=body["transcript"].strip())]
+        if any(turn.end_ms < turn.start_ms for turn in turns):
+            raise ValueError
+        return Transcript(status="transcribed", model=ASR_MODEL,
+                          duration_ms=body.get("audioDurationMs"), turns=turns)
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return Transcript(status="asr_invalid_response", model=ASR_MODEL)
+
+
+MONTHS = {
+    "janvier": 1, "fevrier": 2, "février": 2, "mars": 3, "avril": 4, "mai": 5, "juin": 6, "juillet": 7,
+    "aout": 8, "août": 8, "septembre": 9, "octobre": 10, "novembre": 11, "decembre": 12, "décembre": 12,
+    "january": 1, "february": 2, "march": 3, "april": 4, "may": 5, "june": 6, "july": 7, "august": 8,
+    "september": 9, "october": 10, "november": 11, "december": 12,
+    "يناير": 1, "فبراير": 2, "مارس": 3, "أبريل": 4, "ابريل": 4, "ماي": 5, "مايو": 5, "يونيو": 6,
+    "يوليو": 7, "غشت": 8, "أغسطس": 8, "شتنبر": 9, "سبتمبر": 9, "أكتوبر": 10, "اكتوبر": 10,
+    "نونبر": 11, "نوفمبر": 11, "دجنبر": 12, "ديسمبر": 12,
+}
+MONTH_PATTERN = "|".join(sorted(map(re.escape, MONTHS), key=len, reverse=True))
+DATE_PATTERNS = (
+    re.compile(r"\b(?P<y>20\d{2})-(?P<m>\d{1,2})-(?P<d>\d{1,2})\b"),
+    re.compile(r"\b(?P<d>\d{1,2})[/.](?P<m>\d{1,2})[/.](?P<y>20\d{2})\b"),
+    re.compile(rf"(?<!\w)(?:le |on |the |يوم )?(?P<d>\d{{1,2}})(?:er|st|nd|rd|th)? (?:de )?(?P<mn>{MONTH_PATTERN})(?: (?P<y>20\d{{2}}))?(?!\w)", re.I),
+    re.compile(rf"(?<!\w)(?P<mn>{MONTH_PATTERN}) (?P<d>\d{{1,2}})(?:st|nd|rd|th)?,? (?P<y>20\d{{2}})(?!\w)", re.I),
+)
+AMOUNT_PATTERN = re.compile(
+    r"(?:(?:eur|€)\s?(?P<a>\d{1,3}(?:[ .\u202f]\d{3})+|\d+)(?:[,.](?P<ac>\d{2}))?)"
+    r"|(?:(?P<b>\d{1,3}(?:[ .\u202f]\d{3})+|\d+)(?:[,.](?P<bc>\d{2}))?\s?(?:euros?|eur|€|يورو|أورو|اورو))",
+    re.I,
+)
+INCIDENT_CONTEXT = re.compile(
+    r"\b(?:accident|collision|choc|percut\w*|heurt\w*|accroch\w*|sinistre|incident|crash\w*|hit|panne|breakdown)\b|"
+    r"حادث|اصطدام|عطل", re.I,
+)
+NEGATED_COLLISION = re.compile(
+    r"\bpas (?:eu )?(?:de |d')(?:collision|choc|accident)\b|\baucune? (?:collision|choc)\b|"
+    r"\bno collision\b|\bdid(?: not|n't) hit\b|\bwasn't (?:an )?accident\b|"
+    r"لم يكن (?:هناك )?(?:اصطدام|حادث)|بدون اصطدام", re.I,
+)
+COLLISION = re.compile(
+    r"\b(?:collision|choc|percut\w*|heurt\w*|accroch\w*|crash\w*|hit|rear-ended)\b|اصطدام|صدم", re.I,
+)
+MECHANICAL = re.compile(r"\b(?:panne|moteur|breakdown|engine (?:failure|stopped))\b|عطل|المحرك", re.I)
+ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
+FRENCH_NUMBERS = {
+    "zéro": 0, "zero": 0, "un": 1, "une": 1, "deux": 2, "trois": 3, "quatre": 4, "cinq": 5, "six": 6,
+    "sept": 7, "huit": 8, "neuf": 9, "dix": 10, "onze": 11, "douze": 12, "treize": 13, "quatorze": 14,
+    "quinze": 15, "seize": 16, "vingt": 20, "vingts": 20, "trente": 30, "quarante": 40, "cinquante": 50,
+    "soixante": 60, "cent": 100, "cents": 100, "mille": 1000, "premier": 1, "et": None,
+}
+NUMBER_RUN = re.compile(
+    r"(?<!\w)(?:" + "|".join(sorted(FRENCH_NUMBERS, key=len, reverse=True)) + r")"
+    r"(?:[\s-]+(?:" + "|".join(sorted(FRENCH_NUMBERS, key=len, reverse=True)) + r"))*(?!\w)",
+    re.I,
+)
+
+
+def _french_number(words: list[str]) -> int:
+    total = current = 0
+    previous = None
+    for word in words:
+        value = FRENCH_NUMBERS[word]
+        if value is None:
+            continue
+        if value == 1000:
+            total += (current or 1) * 1000
+            current = 0
+        elif value == 100:
+            current = (current or 1) * 100
+        elif value == 20 and previous == 4:
+            current += 76  # quatre-vingt: the 4 already added becomes 80.
+        else:
+            current += value
+        previous = value
+    return total + current
+
+
+def normalize_numbers(text: str) -> str:
+    """Rewrite spelled French numbers as digits. A lone article such as "un" stays a word."""
+    text = text.translate(ARABIC_DIGITS)
+
+    def replace(match: re.Match) -> str:
+        words = [word.casefold() for word in re.split(r"[\s-]+", match.group(0)) if word]
+        if words[0] == "et" or words[-1] == "et" or words in (["un"], ["une"]):
+            return match.group(0)
+        return str(_french_number(words))
+
+    return NUMBER_RUN.sub(replace, text)
+
+
+def _quote(text: str, match: re.Match) -> str:
+    return text[match.start():match.end()].strip()
+
+
+def statement_facts(turns: list[Turn]) -> list[StatementFact]:
+    """Extract facts with deterministic patterns. Each quote is taken from the turn text
+    after spelled numbers are written as digits."""
+    facts: list[StatementFact] = []
+    for turn in turns:
+        text = normalize_numbers(turn.text)
+        if INCIDENT_CONTEXT.search(text):
+            for pattern in DATE_PATTERNS:
+                for match in pattern.finditer(text):
+                    groups = match.groupdict()
+                    month = MONTHS[groups["mn"].casefold()] if groups.get("mn") else int(groups["m"])
+                    try:
+                        day = int(groups["d"])
+                        value = (date(int(groups["y"]), month, day).isoformat() if groups.get("y")
+                                 else f"--{month:02d}-{day:02d}")
+                    except ValueError:
+                        continue
+                    facts.append(StatementFact(kind="incident_date", value=value, turn_id=turn.turn_id,
+                                               quote=_quote(text, match)))
+        for match in AMOUNT_PATTERN.finditer(text):
+            whole = re.sub(r"[ .\u202f]", "", match.group("a") or match.group("b"))
+            cents = int(match.group("ac") or match.group("bc") or 0)
+            facts.append(StatementFact(kind="amount_cents", value=int(whole) * 100 + cents,
+                                       turn_id=turn.turn_id, quote=_quote(text, match)))
+        for pattern, value in ((NEGATED_COLLISION, "no_collision"), (COLLISION, "collision"),
+                               (MECHANICAL, "mechanical_failure")):
+            if match := pattern.search(text):
+                facts.append(StatementFact(kind="event_type", value=value, turn_id=turn.turn_id,
+                                           quote=_quote(text, match)))
+                break
+    by_turn = {turn.turn_id: normalize_numbers(turn.text) for turn in turns}
+    return [fact for fact in facts if fact.quote and fact.quote in by_turn.get(fact.turn_id, "")]
+
+
+def statement_conflicts(
+    facts: list[StatementFact], incident_date: date, declared_amount_cents: int, incident_type: str,
+) -> list[ConflictCode]:
+    conflicts: list[ConflictCode] = []
+    for fact in facts:
+        if fact.kind == "incident_date":
+            stated = str(fact.value)
+            expected = incident_date.isoformat() if len(stated) == 10 else incident_date.strftime("--%m-%d")
+            if stated != expected and "statement_date_conflict" not in conflicts:
+                conflicts.append("statement_date_conflict")
+        elif fact.kind == "amount_cents":
+            gap = abs(int(fact.value) - declared_amount_cents)
+            if (gap >= AMOUNT_CONFLICT_MIN_CENTS and gap * 100 >= declared_amount_cents * AMOUNT_CONFLICT_MIN_PERCENT
+                    and "statement_amount_conflict" not in conflicts):
+                conflicts.append("statement_amount_conflict")
+        elif fact.kind == "event_type":
+            stated_event = "mechanical_failure" if fact.value in {"mechanical_failure", "no_collision"} else "collision"
+            if (incident_type in {"collision", "mechanical_failure"} and stated_event != incident_type
+                    and "statement_event_conflict" not in conflicts):
+                conflicts.append("statement_event_conflict")
+    return conflicts
+
+
+def statement_evidence(
+    transcript: Transcript, attachment_id: str, *, incident_date: date, declared_amount_cents: int,
+    incident_type: str,
+) -> Evidence:
+    facts = statement_facts(transcript.turns) if transcript.status == "transcribed" else []
+    conflicts = statement_conflicts(facts, incident_date, declared_amount_cents, incident_type)
+    if transcript.status != "transcribed":
+        claim = "The claimant voice note could not be transcribed and needs a listen by a reviewer."
+    elif conflicts:
+        claim = "The claimant voice note contradicts the claim form: " + ", ".join(
+            code.removeprefix("statement_").removesuffix("_conflict") for code in conflicts) + "."
+    else:
+        claim = "The claimant voice note is consistent with the claim form."
+    return Evidence(
+        "ev-audio-statement", "audio", f"{attachment_id}#turns", claim,
+        {
+            "evidence_kind": "declaration",
+            "status": transcript.status,
+            "model": transcript.model,
+            "attachment_id": attachment_id,
+            "duration_ms": transcript.duration_ms,
+            "turns": [turn.model_dump() for turn in transcript.turns],
+            "facts": [fact.model_dump() for fact in facts],
+            "conflicts": conflicts,
+        },
+        1.0 if transcript.status == "transcribed" else 0.0,
+    )

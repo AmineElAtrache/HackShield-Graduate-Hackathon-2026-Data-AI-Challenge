@@ -14,12 +14,13 @@ from .verifier import STARTER_CONTRACT_SHA256, make_request
 
 ClauseId = Annotated[str, StringConstraints(pattern=r"^C-[0-9]{2}$")]
 EvidenceId = Annotated[str, StringConstraints(pattern=r"^ev-[a-z0-9-]{1,64}$")]
-EvidenceGroup = Literal["incident", "policy", "repair_packet", "declared_amount"]
+EvidenceGroup = Literal["incident", "policy", "repair_packet", "declared_amount", "statement"]
 GROUP_CITATIONS = {
     "incident": ("ev-form-incident",),
     "policy": ("ev-policy-terms",),
     "repair_packet": ("ev-repair-date", "ev-repair-total", "ev-repair-scope"),
     "declared_amount": ("ev-form-amount",),
+    "statement": ("ev-audio-statement",),
 }
 
 # These are the approved clauses in STARTER_CONTRACT_SHA256. Keep the excerpts
@@ -50,20 +51,27 @@ IDs. Use only supplied facts and approved clauses. Missing material evidence req
 review. A repair scope is provisionally applicable to a collision only when it is not partial
 and an image shares a repair part and side. Within such a repair packet, a pre-incident estimate
 and an amount gap of at least EUR 500 and at least 30% of the declared amount together require
-fraud review. Either conflict alone requires human review. A mechanical-only loss is excluded.
+fraud review. Either conflict alone requires human review. When fraud review does not apply
+and statement_conflicts is not empty, the claimant's voice note contradicts the form: route to
+human review with an undetermined decision and select the statement group. A mechanical-only
+loss is excluded.
 For automatic collision coverage, check the policy's collision line and date bounds, and deduct
-the policy deductible from the verified total, with a zero minimum.
+the policy deductible from the verified total, with a zero minimum. eligible_amount_cents is
+null for every outcome except covered with the automatic route; never use 0 to mean no payout.
 
 Select evidence_groups: incident for the reported event, policy when supplied, repair_packet
-when relying on an estimate, declared_amount only for a material amount contradiction.
+when relying on an estimate, declared_amount only for a material amount contradiction,
+statement only for a voice-note contradiction.
 For applicable repair scope copy each matching images[].evidence_id to image_evidence_ids.
 For mechanical exclusion omit unrelated repair and image findings."""
 
 CLAUSE_INSTRUCTIONS = """Choose the clauses that determine this outcome. For an accepted covered
 collision select C-01 and C-05. For a mechanical exclusion select C-02 alone. For missing or
-uncertain repair evidence or one ordinary reconciliation conflict select C-03 alone. For the
+uncertain repair evidence, one ordinary reconciliation conflict or a voice-note contradiction
+select C-03 alone. For the
 two material packet contradictions select C-01 and C-04. For inactive collision coverage select
-C-01 alone. An available clause is applicable only when its condition is met."""
+C-01 alone. An available clause is applicable only when its condition is met. Clauses other
+than C-01 to C-05 are context only; never select them."""
 
 
 class ProposalInput(model_gateway.GatewayEvidencePayload):
@@ -84,21 +92,28 @@ class DecisionProposal(BaseModel):
 
 def propose_decision(
     run_id: str, snapshot: Snapshot, contract_sha256: str, baseline: dict,
+    approved_clauses: dict[str, str] | None = None,
 ) -> dict:
     """Return a model candidate. Callers must independently verify it before use."""
     if contract_sha256 != STARTER_CONTRACT_SHA256:
         raise model_gateway.ModelGatewayError("model_contract_unsupported")
     projection = make_request(run_id, snapshot, contract_sha256, baseline)["snapshot"]
-    approved = {
+    approved = approved_clauses or {
         clause_id: APPROVED_CLAUSES[clause_id]
         for clause_id in projection["clause_ids"]
     }
     payload = ProposalInput(snapshot=projection, approved_clauses=approved)
     isolation = os.environ.get("VERICLAIM_PROPOSER_MODE", "process")
     if isolation == "container":
-        if os.environ.get("VERICLAIM_MODEL_MODE") != "local" or model_gateway._local_provider().model != "ollama_chat/qwen3.5:4b":
+        mode = os.environ.get("VERICLAIM_MODEL_MODE")
+        if mode == "hosted" and model_gateway.hosted_provider_name() == "meta":
+            # Spend hosted budget and check permission on the host; the key stays with the relay.
+            provider = model_gateway._hosted_provider()
+        elif mode == "local" and model_gateway._local_provider().model == "ollama_chat/qwen3.5:4b":
+            provider = model_gateway._local_provider()
+        else:
             raise model_gateway.ModelGatewayError("proposer_profile_unsupported")
-        result = _isolated_proposal(payload, run_id)
+        result = _isolated_proposal(payload, run_id, provider)
     elif isolation == "process":
         result = model_gateway.complete_structured(
             "proposal", payload, DecisionProposal,
@@ -132,14 +147,24 @@ def propose_decision(
     }
 
 
-def _isolated_proposal(payload: ProposalInput, run_id: str) -> DecisionProposal:
+def _isolated_proposal(
+    payload: ProposalInput, run_id: str, provider: model_gateway.Provider,
+) -> DecisionProposal:
     root = Path(__file__).resolve().parents[2]
     name = "vericlaim-proposal-" + run_id
     command = ["docker", "compose", "-f", str(root / "compose.proposer.yaml"), "run",
                "--no-deps", "--pull", "never", "--rm", "-T", "--name", name, "proposer"]
+    environment = {
+        key: value for key, value in os.environ.items()
+        if key not in {"META_API_KEY", "OPENAI_API_KEY"}
+    }
+    environment["VERICLAIM_PROPOSER_PROVIDER"] = provider.name
+    if provider.name == "meta":
+        environment["VERICLAIM_META_MODEL"] = provider.model.removeprefix("meta/")
+        environment["VERICLAIM_HOSTED_REASONING_EFFORT"] = provider.reasoning_effort or "high"
     try:
         run = subprocess.run(command, input=payload.model_dump_json().encode(), capture_output=True,
-                             timeout=model_gateway.CALL_BUDGET_SECONDS + 15, cwd=root)
+                             timeout=model_gateway.CALL_BUDGET_SECONDS + 15, cwd=root, env=environment)
     except subprocess.TimeoutExpired:
         try:
             subprocess.run(["docker", "rm", "-f", name], capture_output=True, timeout=5)
@@ -156,7 +181,7 @@ def _isolated_proposal(payload: ProposalInput, run_id: str) -> DecisionProposal:
             except ValueError:
                 continue
             if (attempt.stage == "proposal" and attempt.isolation == "container"
-                and attempt.provider == "ollama" and attempt.model == "ollama_chat/qwen3.5:4b"):
+                and attempt.provider == provider.name and attempt.model == provider.model):
                 model_gateway.record_call(attempt)
                 break
     if run.returncode or len(run.stdout) > model_gateway.MAX_RESPONSE_BYTES:

@@ -6,6 +6,8 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue, StringConstraints
 
 from .semantic_assessment import SemanticAssessment
 from .model_gateway import ModelCall
+from .retrieval import RetrievalReport
+from .retrieval import RetrievalReport
 from .vision import Dimension, VisionId, VisionResult
 
 
@@ -130,9 +132,17 @@ class PhotoIntakeResponse(BaseModel):
     vision: VisionResult | None = None
 
 
+class AudioIntakeResponse(BaseModel):
+    attachment_id: str
+    content_type: Literal["audio/wav"]
+    sample_rate: Literal[16000, 24000]
+    duration_ms: int
+
+
 class UploadedClaimResponse(FixtureClaimResponse):
     document: DocumentIntakeResponse | None = None
     photo: PhotoIntakeResponse | None = None
+    audio: AudioIntakeResponse | None = None
 
 
 ReviewStatus = Literal["pending", "evidence_requested", "superseded"]
@@ -187,12 +197,14 @@ class SavedClaimResponse(FixtureClaimResponse):
     created_at: str
     document: DocumentIntakeResponse | None = None
     photo: PhotoIntakeResponse | None = None
+    audio: AudioIntakeResponse | None = None
     review: ReviewStateResponse | None
     verification: VerificationReceipt | None = None
     model_stages: dict[str, str] | None = None
     model_calls: list[ModelCall] = Field(default_factory=list)
     proposal_rejection_reason: str | None = None
     semantic_assessment: SemanticAssessment | None = None
+    retrieval: RetrievalReport | None = None
 
 
 class ReviewQueueItem(BaseModel):

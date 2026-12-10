@@ -89,26 +89,43 @@ def _measure(client: httpx.Client, label: ExpectedCase) -> dict:
     return row
 
 
-def compare(baseline: httpx.Client, assisted: httpx.Client, labels: list[ExpectedCase]) -> dict:
+def compare(
+    baseline: httpx.Client, assisted: httpx.Client, labels: list[ExpectedCase],
+    hosted: httpx.Client | None = None,
+) -> dict:
     arms = {"baseline": baseline, "assisted": assisted}
+    if hosted is not None:
+        arms["hosted"] = hosted
     records = {name: [] for name in arms}
     for index, label in enumerate(labels):
-        order = tuple(arms) if index % 2 == 0 else tuple(reversed(arms))
-        for name in order:
+        names = tuple(arms)
+        shift = index % len(names)
+        for name in names[shift:] + names[:shift]:
             records[name].append(_measure(arms[name], label))
     profiles = {}
     for name, rows in records.items():
         stages = Counter(
             f"{stage}:{outcome}" for row in rows for stage, outcome in row.get("model_stages", {}).items()
         )
-        profiles[name] = {"metrics": summarize(rows), "model_stage_counts": dict(stages), "cases": rows}
+        providers = Counter(
+            f"{call['provider']}:{call['status']}" for row in rows for call in row.get("model_calls", [])
+        )
+        profiles[name] = {
+            "metrics": summarize(rows), "model_stage_counts": dict(stages),
+            "provider_call_counts": dict(providers), "cases": rows,
+        }
+    check = {
+        "baseline_model_stages_absent": not profiles["baseline"]["model_stage_counts"],
+        "assisted_model_stages_observed": bool(profiles["assisted"]["model_stage_counts"]),
+    }
+    if hosted is not None:
+        check["hosted_provider_calls_observed"] = any(
+            key.split(":")[0] in {"meta", "openai"} for key in profiles["hosted"]["provider_call_counts"]
+        )
     return {
         "profile": "matched_claim_api",
         "labels_sha256": canonical_digest([label.model_dump() for label in labels]),
-        "profile_check": {
-            "baseline_model_stages_absent": not profiles["baseline"]["model_stage_counts"],
-            "assisted_model_stages_observed": bool(profiles["assisted"]["model_stage_counts"]),
-        },
+        "profile_check": check,
         "arms": profiles,
     }
 
@@ -117,11 +134,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline", type=_local_origin, default="http://127.0.0.1:8000")
     parser.add_argument("--assisted", type=_local_origin, required=True)
+    parser.add_argument("--hosted", type=_local_origin, help="An API started with VERICLAIM_MODEL_MODE=hosted")
     parser.add_argument("--labels", type=Path, help="A local JSON array of expected cases")
     parser.add_argument("--output", type=Path, default=Path("data/raw/profile-comparison.json"))
     args = parser.parse_args()
-    if args.baseline == args.assisted:
-        parser.error("Use different origins for the baseline and assisted API.")
+    origins = [args.baseline, args.assisted] + ([args.hosted] if args.hosted else [])
+    if len(set(origins)) != len(origins):
+        parser.error("Use a different origin for each API profile.")
 
     adapter = TypeAdapter(list[ExpectedCase])
     try:
@@ -138,8 +157,9 @@ def main() -> int:
     with (
         httpx.Client(base_url=args.baseline, **options) as baseline,
         httpx.Client(base_url=args.assisted, **options) as assisted,
+        httpx.Client(base_url=args.hosted or args.assisted, **options) as hosted,
     ):
-        report = compare(baseline, assisted, labels)
+        report = compare(baseline, assisted, labels, hosted if args.hosted else None)
     report["label_source"] = "supplied_manifest" if args.labels else "public_organizer"
     _write_json(args.output, report)
     for name, result in report["arms"].items():

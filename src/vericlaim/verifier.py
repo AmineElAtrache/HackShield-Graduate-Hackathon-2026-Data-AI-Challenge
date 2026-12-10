@@ -19,6 +19,7 @@ REPAIR_IDS = ("ev-repair-date", "ev-repair-total", "ev-repair-scope")
 BODYWORK_PARTS = {"aile": "fender", "portiere": "door", "pare-chocs": "bumper"}
 SIDES = {"gauche": "left", "droite": "right"}
 EVENT_TYPES = frozenset({"collision", "mechanical_failure", "unsupported"})
+STATEMENT_CONFLICTS = ("statement_date_conflict", "statement_amount_conflict", "statement_event_conflict")
 
 
 class VerificationError(ValueError):
@@ -154,6 +155,7 @@ def _project_snapshot(snapshot: Snapshot, contract_sha256: str) -> dict:
             }
             for entry in snapshot.evidences if entry.source_type == "image"
         ],
+        "statement_conflicts": sorted(snapshot.statement_conflicts),
     }
 
 
@@ -202,6 +204,7 @@ def _restore_snapshot(value: object) -> Snapshot:
     facts = _object(
         value, "version", "claim_id", "profile", "incident_type", "incident_date",
         "declared_amount_cents", "contract_sha256", "clause_ids", "policy", "repair", "images",
+        "statement_conflicts",
     )
     if type(facts["version"]) is not int or facts["version"] != 1:
         raise VerificationError("invalid_request")
@@ -231,6 +234,11 @@ def _restore_snapshot(value: object) -> Snapshot:
     if len(clauses) != len(set(clauses)) or supported and set(clauses) != CLAUSE_IDS:
         raise VerificationError("invalid_snapshot")
     entries.extend(Evidence(f"ev-clause-{clause.lower()}", "contract", "", "", {}) for clause in clauses)
+    conflicts = [_choice(code, *STATEMENT_CONFLICTS) for code in _list(facts["statement_conflicts"], 3)]
+    if conflicts != sorted(set(conflicts)):
+        raise VerificationError("invalid_snapshot")
+    if conflicts:
+        entries.append(Evidence("ev-audio-statement", "audio", "", "", {}))
 
     images: dict[str, set[tuple[str, str]]] = {}
     for image in _list(facts["images"], 24):
@@ -274,7 +282,9 @@ def _restore_snapshot(value: object) -> Snapshot:
                     "material_amount_gap", 0.35, PACKET_RELIABILITY,
                     ("ev-form-amount", "ev-repair-total", *scope_ids),
                 ))
-    return Snapshot(claim_id, tuple(entries), link, repair_ids, (), tuple(signals), supported, profile)
+    return Snapshot(
+        claim_id, tuple(entries), link, repair_ids, (), tuple(signals), supported, profile, tuple(conflicts),
+    )
 
 
 def verify_request(request: dict) -> dict:

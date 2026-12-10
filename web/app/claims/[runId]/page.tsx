@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { formatPayout, formatTime, routeLabels, words, type ClaimRun } from "../../../lib/contracts";
+import { formatPayout, formatTime, retrievalMethodLabels, routeLabels, words, type ClaimRun } from "../../../lib/contracts";
 import { BackendError, readApi } from "../../../lib/server-api";
 import PhotoEvidence from "./photo-evidence";
 import ReviewForm from "./review-form";
+import VoiceNote, { type StatementFact, type StatementTurn } from "./voice-note";
 
 export const metadata = { title: "Claim detail" };
 
@@ -31,7 +32,8 @@ export default async function ClaimPage({ params }: { params: Promise<{ runId: s
     readApi<{ draft: string }>(path + "/letter").catch(() => null),
   ]);
 
-  const { decision, evidence_store: store, document, photo, review, semantic_assessment: assessment } = run;
+  const { decision, evidence_store: store, document, photo, review, semantic_assessment: assessment, retrieval } = run;
+  const statement = store.evidences.find((item) => item.evidence_id === "ev-audio-statement");
   const evidenceIds = new Map<string, string>();
   for (const item of store.evidences) {
     evidenceIds.set(item.evidence_id, item.evidence_id);
@@ -137,6 +139,15 @@ export default async function ClaimPage({ params }: { params: Promise<{ runId: s
         </section>
 
         <div className="sidebar">
+          {run.audio && statement ? (
+            <VoiceNote
+              src={path + "/attachments/" + encodeURIComponent(run.audio.attachment_id)}
+              status={String(statement.attributes.status)}
+              turns={statement.attributes.turns as StatementTurn[]}
+              facts={statement.attributes.facts as StatementFact[]}
+              conflicts={statement.attributes.conflicts as string[]}
+            />
+          ) : null}
           {assessment ? (
             <section className="panel" aria-labelledby="assessment-heading">
               <h2 id="assessment-heading">Semantic assessment</h2>
@@ -152,6 +163,31 @@ export default async function ClaimPage({ params }: { params: Promise<{ runId: s
                   const id = evidenceIds.get(citation);
                   return id ? <a key={citation} href={"#" + id}>{citation}</a> : <span key={citation}>{citation}</span>;
                 })}
+              </div>
+            </section>
+          ) : null}
+          {retrieval ? (
+            <section className="panel" aria-labelledby="retrieval-heading">
+              <h2 id="retrieval-heading">Retrieved clauses</h2>
+              <p className="field-help">
+                {retrievalMethodLabels[retrieval.method]}, top {retrieval.top_k} of the extended synthetic policy
+                {retrieval.method !== retrieval.requested_method ? " (E5 unavailable, BM25 only)" : ""}.
+              </p>
+              {retrieval.status === "retrieval_miss" ? (
+                <p>Retrieval missed {retrieval.missing_clause_ids.join(", ")}. The model read the five starter clauses instead.</p>
+              ) : <p>The model read only these excerpts.</p>}
+              <div className="table-wrap">
+                <table>
+                  <thead><tr><th>Rank</th><th>Clause</th><th>BM25</th><th>E5</th></tr></thead>
+                  <tbody>{retrieval.hits.map((hit) => (
+                    <tr key={hit.clause_id}>
+                      <td>{hit.rank}</td>
+                      <td><strong>{hit.clause_id}</strong> {hit.title}</td>
+                      <td>{hit.bm25_rank ?? "—"}</td>
+                      <td>{hit.dense_rank ?? "—"}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
               </div>
             </section>
           ) : null}

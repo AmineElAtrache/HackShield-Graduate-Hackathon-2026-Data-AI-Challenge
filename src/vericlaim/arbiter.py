@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 
-SourceType = Literal["form", "image", "pdf", "contract"]
+SourceType = Literal["form", "image", "pdf", "contract", "audio"]
 
 
 @dataclass(frozen=True)
@@ -41,6 +41,8 @@ class Snapshot:
     signals: tuple[Signal, ...]
     ruleset_supported: bool
     profile: Literal["fixture", "native_pdf", "ocr_pdf"] = "fixture"
+    # Claimant voice-note facts that contradict the form. They never change the fraud score.
+    statement_conflicts: tuple[str, ...] = ()
 
     @property
     def score(self) -> float:
@@ -99,6 +101,11 @@ def decide(snapshot: Snapshot) -> dict:
         clause_ids = ("C-04",)
         reason = "risk_index_threshold"
         explanation = "The supported fraud signals reach the review threshold."
+    elif snapshot.statement_conflicts:
+        clause_ids = ("C-03",)
+        reason = "claimant_statement_conflict"
+        supporting_ids.append("ev-audio-statement")
+        explanation = "A reviewer must reconcile the claimant's voice note with the claim form before deciding."
     elif event_type == "mechanical_failure":
         route, decision, coverage_assessment, risk = (
             "automatic", "not_covered", "not_covered", "low"
