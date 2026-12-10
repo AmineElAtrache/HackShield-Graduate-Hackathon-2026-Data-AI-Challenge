@@ -1,0 +1,297 @@
+{
+  "model": "qwen3.5:4b",
+  "model_digest": "d8b0f5e9760cd1682034f292d7ef72ec46f432149be0df7574bf2d6e92e38c04",
+  "hardware": "RTX 4060 Laptop GPU, Windows",
+  "verifier": "process",
+  "hosted_calls": 0,
+  "cohorts": [
+    {
+      "name": "Public organizer fixtures",
+      "label_digest": "b451e8c1b86b693dc22f575112afd50f69a628f40186ce5efefc0c5d266b11f6",
+      "raw_report_sha256": "d9b7f0c6fa51b53fc6572999ca65e39d49ce63e1035c020ebb0279fbda6fe279",
+      "arms": {
+        "baseline": {
+          "metrics": {
+            "attempted": 4,
+            "completed": 4,
+            "failures": 0,
+            "automatic": 2,
+            "review": 2,
+            "human_review": 1,
+            "fraud_review": 1,
+            "automation_coverage": 0.5,
+            "decision_accuracy": 1.0,
+            "joint_decision_route_accuracy": 1.0,
+            "fraud_risk_label_accuracy": 1.0,
+            "payout_accuracy": 1.0,
+            "unsafe_automatic": 0,
+            "unsafe_automatic_rate_all": 0.0,
+            "unsafe_automatic_rate_automatic": 0.0,
+            "citations": {
+              "cited": 29,
+              "resolved": 29,
+              "reference_resolution_rate": 1.0,
+              "completed_with_all_references_resolved": 4,
+              "completed_without_all_references_resolved": 0,
+              "required_clause_cases": 4,
+              "required_clause_cases_passed": 4,
+              "required_clause_case_pass_rate": 1.0,
+              "expected_clauses": 6,
+              "cited_expected_clauses": 6,
+              "required_clause_recall": 1.0
+            },
+            "fraud_review_classification": {
+              "true_positive": 1,
+              "false_positive": 0,
+              "false_negative": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "route_confusion": {
+              "automatic": {
+                "automatic": 2,
+                "human_review": 0,
+                "fraud_review": 0,
+                "failed": 0
+              },
+              "human_review": {
+                "automatic": 0,
+                "human_review": 1,
+                "fraud_review": 0,
+                "failed": 0
+              },
+              "fraud_review": {
+                "automatic": 0,
+                "human_review": 0,
+                "fraud_review": 1,
+                "failed": 0
+              }
+            },
+            "latency_ms": {
+              "mean": 193.4885,
+              "p95": 263.015
+            }
+          },
+          "stage_counts": {},
+          "p50_ms": 172.4505
+        },
+        "assisted": {
+          "metrics": {
+            "attempted": 4,
+            "completed": 4,
+            "failures": 0,
+            "automatic": 2,
+            "review": 2,
+            "human_review": 1,
+            "fraud_review": 1,
+            "automation_coverage": 0.5,
+            "decision_accuracy": 1.0,
+            "joint_decision_route_accuracy": 1.0,
+            "fraud_risk_label_accuracy": 1.0,
+            "payout_accuracy": 1.0,
+            "unsafe_automatic": 0,
+            "unsafe_automatic_rate_all": 0.0,
+            "unsafe_automatic_rate_automatic": 0.0,
+            "citations": {
+              "cited": 29,
+              "resolved": 29,
+              "reference_resolution_rate": 1.0,
+              "completed_with_all_references_resolved": 4,
+              "completed_without_all_references_resolved": 0,
+              "required_clause_cases": 4,
+              "required_clause_cases_passed": 4,
+              "required_clause_case_pass_rate": 1.0,
+              "expected_clauses": 6,
+              "cited_expected_clauses": 6,
+              "required_clause_recall": 1.0
+            },
+            "fraud_review_classification": {
+              "true_positive": 1,
+              "false_positive": 0,
+              "false_negative": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "route_confusion": {
+              "automatic": {
+                "automatic": 2,
+                "human_review": 0,
+                "fraud_review": 0,
+                "failed": 0
+              },
+              "human_review": {
+                "automatic": 0,
+                "human_review": 1,
+                "fraud_review": 0,
+                "failed": 0
+              },
+              "fraud_review": {
+                "automatic": 0,
+                "human_review": 0,
+                "fraud_review": 1,
+                "failed": 0
+              }
+            },
+            "latency_ms": {
+              "mean": 3908.3325,
+              "p95": 4223.794
+            }
+          },
+          "stage_counts": {
+            "proposal:verified": 1,
+            "contract:grounded": 2,
+            "proposal:verification_rejected": 3,
+            "contract:grounding_rejected": 2
+          },
+          "p50_ms": 3901.3805
+        }
+      }
+    },
+    {
+      "name": "Single-author scenario matrix",
+      "label_digest": "f2e89802f2584dea02b937a058de8c9880733701646bb4a371233369d481e136",
+      "raw_report_sha256": "5922d420442e48b23524c879099359c8ca9e0ae0299917de102843b67755b85b",
+      "arms": {
+        "baseline": {
+          "metrics": {
+            "attempted": 40,
+            "completed": 40,
+            "failures": 0,
+            "automatic": 12,
+            "review": 28,
+            "human_review": 24,
+            "fraud_review": 4,
+            "automation_coverage": 0.3,
+            "decision_accuracy": 1.0,
+            "joint_decision_route_accuracy": 1.0,
+            "fraud_risk_label_accuracy": 1.0,
+            "payout_accuracy": 1.0,
+            "unsafe_automatic": 0,
+            "unsafe_automatic_rate_all": 0.0,
+            "unsafe_automatic_rate_automatic": 0.0,
+            "citations": {
+              "cited": 312,
+              "resolved": 312,
+              "reference_resolution_rate": 1.0,
+              "completed_with_all_references_resolved": 40,
+              "completed_without_all_references_resolved": 0,
+              "required_clause_cases": 40,
+              "required_clause_cases_passed": 40,
+              "required_clause_case_pass_rate": 1.0,
+              "expected_clauses": 52,
+              "cited_expected_clauses": 52,
+              "required_clause_recall": 1.0
+            },
+            "fraud_review_classification": {
+              "true_positive": 4,
+              "false_positive": 0,
+              "false_negative": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "route_confusion": {
+              "automatic": {
+                "automatic": 12,
+                "human_review": 0,
+                "fraud_review": 0,
+                "failed": 0
+              },
+              "human_review": {
+                "automatic": 0,
+                "human_review": 24,
+                "fraud_review": 0,
+                "failed": 0
+              },
+              "fraud_review": {
+                "automatic": 0,
+                "human_review": 0,
+                "fraud_review": 4,
+                "failed": 0
+              }
+            },
+            "latency_ms": {
+              "mean": 158.9358,
+              "p95": 236.293
+            }
+          },
+          "stage_counts": {},
+          "p50_ms": 148.73399999999998
+        },
+        "assisted": {
+          "metrics": {
+            "attempted": 40,
+            "completed": 40,
+            "failures": 0,
+            "automatic": 12,
+            "review": 28,
+            "human_review": 24,
+            "fraud_review": 4,
+            "automation_coverage": 0.3,
+            "decision_accuracy": 1.0,
+            "joint_decision_route_accuracy": 1.0,
+            "fraud_risk_label_accuracy": 1.0,
+            "payout_accuracy": 1.0,
+            "unsafe_automatic": 0,
+            "unsafe_automatic_rate_all": 0.0,
+            "unsafe_automatic_rate_automatic": 0.0,
+            "citations": {
+              "cited": 312,
+              "resolved": 312,
+              "reference_resolution_rate": 1.0,
+              "completed_with_all_references_resolved": 40,
+              "completed_without_all_references_resolved": 0,
+              "required_clause_cases": 40,
+              "required_clause_cases_passed": 40,
+              "required_clause_case_pass_rate": 1.0,
+              "expected_clauses": 52,
+              "cited_expected_clauses": 52,
+              "required_clause_recall": 1.0
+            },
+            "fraud_review_classification": {
+              "true_positive": 4,
+              "false_positive": 0,
+              "false_negative": 0,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "route_confusion": {
+              "automatic": {
+                "automatic": 12,
+                "human_review": 0,
+                "fraud_review": 0,
+                "failed": 0
+              },
+              "human_review": {
+                "automatic": 0,
+                "human_review": 24,
+                "fraud_review": 0,
+                "failed": 0
+              },
+              "fraud_review": {
+                "automatic": 0,
+                "human_review": 0,
+                "fraud_review": 4,
+                "failed": 0
+              }
+            },
+            "latency_ms": {
+              "mean": 4125.019625,
+              "p95": 4190.032
+            }
+          },
+          "stage_counts": {
+            "proposal:verified": 6,
+            "contract:grounded": 8,
+            "proposal:verification_rejected": 34,
+            "contract:grounding_rejected": 32
+          },
+          "p50_ms": 3894.7435
+        }
+      }
+    }
+  ]
+}

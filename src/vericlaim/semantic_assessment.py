@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue, StringConstraints
 
 from . import model_gateway
 from .arbiter import Snapshot
-from .model_proposal import APPROVED_CLAUSES, ClauseId
+from .model_proposal import APPROVED_CLAUSES, CLAUSE_INSTRUCTIONS, ClauseId
 from .verifier import STARTER_CONTRACT_SHA256, make_request
 
 
@@ -56,7 +56,7 @@ def assess_claim(
     approved = {clause_id: APPROVED_CLAUSES[clause_id] for clause_id in facts["clause_ids"]}
     assessment = model_gateway.complete_structured(
         "contract", AssessmentInput(facts=facts, approved_clauses=approved), SemanticAssessment,
-        instructions=ASSESSMENT_INSTRUCTIONS,
+        instructions=ASSESSMENT_INSTRUCTIONS + "\n" + CLAUSE_INSTRUCTIONS,
     )
     _validate_grounding(assessment, snapshot, facts, baseline)
     return assessment

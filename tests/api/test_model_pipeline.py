@@ -51,7 +51,8 @@ def proposal_calls(monkeypatch):
             "decision": baseline["decision"],
             "route": baseline["route"],
             "eligible_amount_cents": baseline["eligible_amount_cents"],
-            "citations": list(reversed(baseline["citations"])),
+            "evidence_groups": ["repair_packet", "policy", "incident"],
+            "image_evidence_ids": [image["evidence_id"] for image in request["snapshot"]["images"]],
             "applicable_clause_ids": ["C-01", "C-05"],
         })
 
@@ -121,7 +122,7 @@ async def test_rejected_model_proposal_uses_verified_baseline(client, monkeypatc
             raise ModelGatewayError(f"model_{fault}")
         proposal = transport(stage, payload, response_model, instructions=instructions)
         if fault == "invented_citation":
-            proposal.citations.append("ev-does-not-exist")
+            proposal.image_evidence_ids.append("ev-does-not-exist")
         else:
             proposal.eligible_amount_cents += 10000
         return proposal
@@ -134,6 +135,8 @@ async def test_rejected_model_proposal_uses_verified_baseline(client, monkeypatc
     assert "ev-does-not-exist" not in saved["decision"]["citations"]
     assert saved["model_stages"]["proposal"] != "verified"
     assert saved["verification"]["decision_sha256"] == canonical_digest(saved["decision"])
+    if fault == "wrong_payout":
+        assert saved["proposal_rejection_reason"]
 
 
 @pytest.mark.parametrize("fault", [None, "foreign_evidence", "wrong_clause", "unrelated_scope", "model_timeout"])

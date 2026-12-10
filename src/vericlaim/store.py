@@ -34,6 +34,10 @@ CREATE TABLE IF NOT EXISTS review_events (
     revision INTEGER NOT NULL,
     UNIQUE (run_id, revision)
 );
+CREATE TABLE IF NOT EXISTS estimate_corrections (
+    predecessor TEXT PRIMARY KEY REFERENCES claim_runs(run_id),
+    successor TEXT NOT NULL UNIQUE REFERENCES claim_runs(run_id)
+);
 """
 INITIALIZE_LOCK = Lock()
 
@@ -66,7 +70,8 @@ def _connection(db_path: Path):
         connection.close()
 
 
-def save_run(db_path: Path, result: dict, *, run_id: str | None = None) -> str:
+def save_run(db_path: Path, result: dict, *, run_id: str | None = None,
+             correction: tuple[str, int, str] | None = None) -> str:
     run_id = run_id or uuid4().hex
     decision = result["decision"]
     snapshot = json.dumps(result, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
@@ -81,13 +86,33 @@ def save_run(db_path: Path, result: dict, *, run_id: str | None = None) -> str:
                 "INSERT INTO reviews (run_id, status, revision) VALUES (?, 'pending', 0)",
                 (run_id,),
             )
+        if correction:
+            previous, revision, reason = correction
+            updated = connection.execute(
+                """UPDATE reviews SET revision = revision + 1
+                   WHERE run_id = ? AND revision = ? AND status = 'evidence_requested'
+                   AND NOT EXISTS (SELECT 1 FROM estimate_corrections WHERE predecessor = ?)
+                   AND EXISTS (SELECT 1 FROM claim_runs WHERE run_id = ? AND claim_id = ?)""",
+                (previous, revision, previous, previous, decision["claim_id"]),
+            )
+            if updated.rowcount != 1:
+                raise ReviewConflict(previous)
+            connection.execute("INSERT INTO estimate_corrections VALUES (?, ?)", (previous, run_id))
+            connection.execute(
+                """INSERT INTO review_events
+                   (event_id, run_id, action, actor, created_at, reason, previous_status, new_status, revision)
+                   VALUES (?, ?, 'replace_estimate', 'local_reviewer', ?, ?, 'evidence_requested', 'superseded', ?)""",
+                (uuid4().hex, previous, _utc_now(), reason, revision + 1),
+            )
     return run_id
 
 
 def _read_run(connection: sqlite3.Connection, run_id: str) -> dict | None:
     row = connection.execute(
         """
-        SELECT claim_runs.created_at, claim_runs.snapshot, reviews.status, reviews.revision
+        SELECT claim_runs.created_at, claim_runs.snapshot, reviews.status, reviews.revision,
+               (SELECT predecessor FROM estimate_corrections WHERE successor = claim_runs.run_id) AS predecessor,
+               (SELECT successor FROM estimate_corrections WHERE predecessor = claim_runs.run_id) AS successor
         FROM claim_runs LEFT JOIN reviews USING (run_id)
         WHERE claim_runs.run_id = ?
         """,
@@ -106,7 +131,7 @@ def _read_run(connection: sqlite3.Connection, run_id: str) -> dict | None:
             (run_id,),
         )
         review = {
-            "status": row["status"],
+            "status": "superseded" if row["successor"] else row["status"],
             "revision": row["revision"],
             "events": [dict(event) for event in events],
         }
@@ -114,6 +139,8 @@ def _read_run(connection: sqlite3.Connection, run_id: str) -> dict | None:
         **json.loads(row["snapshot"]),
         "run_id": run_id,
         "created_at": row["created_at"],
+        "predecessor_run_id": row["predecessor"],
+        "successor_run_id": row["successor"],
         "review": review,
     }
 
@@ -130,6 +157,7 @@ def list_reviews(db_path: Path) -> list[dict]:
             """
             SELECT run_id, claim_id, route, created_at, status, revision
             FROM reviews JOIN claim_runs USING (run_id)
+            WHERE NOT EXISTS (SELECT 1 FROM estimate_corrections WHERE predecessor = reviews.run_id)
             ORDER BY created_at DESC, run_id DESC
             """
         )

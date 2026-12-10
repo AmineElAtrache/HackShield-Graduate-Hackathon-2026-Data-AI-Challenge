@@ -40,14 +40,9 @@ uv run --locked python -m src.vericlaim.vision_smoke --api http://127.0.0.1:8000
 
 The additional semantic-estimate case confirms the safe review fallback when the alternate field labels need a text model. Runtime files and generated examples stay under the ignored `data/raw/` directory.
 
-## Connect the teammate’s vision adapter
+## Run the integrated vision adapter
 
-After Amine pushes `amine-branch`, run these commands from the checked-out vision branch.
-
-```powershell
-git fetch origin
-git merge origin/amine-branch
-```
+The application and adapter are together on `mounim-mvp-integration`. The [GPU guide](eval/vision/README.md) lists the model setup and capture commands. The [workstation rehearsal](eval/vision/B4_B5.md) checks the API, browser and saved results.
 
 Run the CPU replay first. Then run YOLO on one permitted synthetic vehicle photo, map its candidate regions back to the EXIF-oriented original, and pass the full image and targeted crops to Qwen-VL. Export one `VisionResult` v1 JSON alongside the exact image used to create it. Link each targeted observation to its detector `region_index`. Use original image dimensions and normalized `[x_min, y_min, x_max, y_max]` coordinates.
 
@@ -74,7 +69,7 @@ $env:VERICLAIM_SEMANTIC_ASSESSMENT = "1"
 uv run --locked --group models uvicorn src.vericlaim.api:app --host 127.0.0.1 --port 8000
 ```
 
-The API connects to Ollama at `127.0.0.1:11434` by default. The text model is opt-in. Live YOLO and Qwen-VL inference depends on the vision teammate's adapter and model weights. [Runtime settings](.env.example)
+The API connects to Ollama at `127.0.0.1:11434` by default. The text model is opt-in. Live YOLO and Qwen-VL inference requires the separate vision environment and local weights. [Runtime settings](.env.example)
 
 On the machine running Ollama, warm the model before the timed run. Open a second terminal and verify source-grounded extraction and arbitration with the same synthetic photo and a PDF that uses alternate labels.
 
@@ -86,6 +81,8 @@ This check passes the semantic case when the saved stages report document `valid
 
 ## Offline container verification
 
+For the local single-workstation rehearsal, set the API terminal's `VERICLAIM_OLLAMA_BASE_URL` to `http://127.0.0.1:11435` when using the measured RTX service. Set `VERICLAIM_VERIFIER_MODE=container` after building the verifier, then restart the API before the verified semantic smoke. From an open review, request additional evidence, choose a corrected PDF and enter the reason. The app preserves the original claim, carries forward the photo, reruns extraction and verification, and links both decision versions. A concurrent or stale replacement returns HTTP 409.
+
 Build the verifier once, then set its mode in the API terminal before launching Uvicorn.
 
 ```powershell
@@ -94,6 +91,26 @@ $env:VERICLAIM_VERIFIER_MODE = "container"
 ```
 
 The default verifier mode uses a separate local process. The container mode has networking disabled and needs the built image. [Public fixture benchmark](results/REPORT.md)
+
+### Run the isolated local proposer and verifier
+
+Use Docker Desktop with Linux containers. The text-only proposal worker has a read-only filesystem, a non-root user and a single socket to a relay for Ollama. The verifier runs independently. The API still performs document and contract calls locally. The following PowerShell commands use the RTX workstation's Ollama port. Set the two port settings to match if your service runs on a different port. Ollama must be reachable from Docker Desktop at `host.docker.internal` on that port.
+
+```powershell
+$env:VERICLAIM_MODEL_MODE = "local"
+$env:VERICLAIM_OLLAMA_MODEL = "qwen3.5:4b"
+$env:VERICLAIM_SEMANTIC_ASSESSMENT = "1"
+$env:VERICLAIM_OLLAMA_BASE_URL = "http://127.0.0.1:11435"
+$env:VERICLAIM_RELAY_OLLAMA_PORT = "11435"
+$env:VERICLAIM_PROPOSER_MODE = "container"
+$env:VERICLAIM_VERIFIER_MODE = "container"
+docker compose -f compose.verifier.yaml build verifier
+docker compose -f compose.proposer.yaml build proposer
+docker compose -f compose.proposer.yaml up -d --no-build model-relay
+uv run --locked --group models uvicorn src.vericlaim.api:app --host 127.0.0.1 --port 8000
+```
+
+In another terminal run the `--semantic verified` check above. Open its saved run at `GET /api/claims/{run_id}` to inspect the verification receipt, model-stage outcomes and content-free provider call records. Stop the relay after the demo with `docker compose -f compose.proposer.yaml stop model-relay`.
 
 ## Compare the deterministic and assisted APIs
 
@@ -121,6 +138,8 @@ uv run --locked python -m src.vericlaim.compare_profiles --assisted http://127.0
 ```
 
 This compares decisions on the four public cases using fixture evidence. Run the photo and PDF smoke separately for the multimodal path. For an independently labeled synthetic pack, set `VERICLAIM_DATA_ROOT` to the same pack directory in both API terminals. Supply its labels to the comparison process only with `--labels <manifest.json>`. Use a JSON array with one row per claim ID, as in this example.
+
+To reproduce the published 40-case diagnostic, run `python eval/claims/scenario_matrix.py data/raw/scenario-matrix` from the repository root with a fresh output directory. Set both API data roots to the absolute path of `data/raw/scenario-matrix/challenge-data` and pass `--labels data/raw/scenario-matrix/challenge-labels.json` only to the comparison command.
 
 ```json
 [

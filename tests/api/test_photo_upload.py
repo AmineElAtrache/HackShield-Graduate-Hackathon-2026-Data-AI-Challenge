@@ -7,7 +7,7 @@ from PIL import Image
 
 from src.vericlaim import api, intake, pipeline, store
 from test_pdf_upload import ESTIMATE_LINES, anyio_backend, client, native_pdf
-from test_step3 import vision_example
+from test_step3 import upload_with_vision, vision_example
 
 
 pytestmark = pytest.mark.anyio
@@ -37,6 +37,39 @@ async def upload_photo(client, *, photo=None, mime="image/png", vision=None, est
     if estimate:
         files["estimate"] = ("estimate.pdf", native_pdf(ESTIMATE_LINES), "application/pdf")
     return await client.post("/api/claims/upload", data=data, files=files)
+
+
+async def test_replace_estimate_keeps_validated_photo_and_its_original_hash(client):
+    photo = photo_bytes(orientation=1)
+    vision = {**vision_example("low-quality"), "width": 320, "height": 240,
+              "image_sha256": sha256(photo).hexdigest()}
+    response = await upload_photo(client, photo=photo, vision=vision, estimate=True)
+    parent = response.raise_for_status().headers["X-Run-Id"]
+    path = f"/api/reviews/{parent}"
+    (await client.post(path + "/actions", json={"action": "request_more_evidence",
+                        "reason": "Updated estimate needed", "expected_revision": 0})).raise_for_status()
+    updated = (await client.post(path + "/estimate", data={"expected_revision": "1", "reason": "Revised quote"},
+                                 files={"estimate": ("new.pdf", native_pdf(ESTIMATE_LINES), "application/pdf")}))
+    child = updated.raise_for_status().headers["X-Run-Id"]
+    assert updated.json()["photo"] == response.json()["photo"]
+    attachment = updated.json()["photo"]["attachment_id"]
+    normalized = (await client.get(f"/api/claims/{child}/attachments/{attachment}")).raise_for_status().content
+    assert sha256(normalized).digest() != sha256(photo).digest()
+
+
+async def test_estimate_correction_preserves_legacy_sidecar_without_photo(client):
+    original = await upload_with_vision(client, vision_example("low-quality"))
+    parent = original.raise_for_status().headers["X-Run-Id"]
+    path = f"/api/reviews/{parent}"
+    (await client.post(path + "/actions", json={"action": "request_more_evidence",
+                        "reason": "Revised estimate needed", "expected_revision": 0})).raise_for_status()
+    updated = (await client.post(path + "/estimate", data={"expected_revision": "1", "reason": "Revised quote"},
+                                 files={"estimate": ("new.pdf", native_pdf(ESTIMATE_LINES), "application/pdf")}))
+    saved = updated.raise_for_status().json()
+    assert saved["photo"] is None
+    assert saved["decision"]["route"] == "human_review"
+    assert "vision_low_quality" in saved["evidence_store"]["consistency"]["issues"]
+    assert saved["decision"]["eligible_amount_cents"] is None
 
 
 async def test_photo_and_estimate_save_linked_replay_and_scoped_image(client):

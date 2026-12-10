@@ -1,6 +1,9 @@
 """Build evidence-only proposals for the deterministic verifier."""
 
 from typing import Annotated, Literal
+import os
+from pathlib import Path
+import subprocess
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, StringConstraints
 
@@ -10,7 +13,14 @@ from .verifier import STARTER_CONTRACT_SHA256, make_request
 
 
 ClauseId = Annotated[str, StringConstraints(pattern=r"^C-[0-9]{2}$")]
-Citation = Annotated[str, StringConstraints(pattern=r"^(ev-[a-z0-9-]{1,64}|C-[0-9]{2})$")]
+EvidenceId = Annotated[str, StringConstraints(pattern=r"^ev-[a-z0-9-]{1,64}$")]
+EvidenceGroup = Literal["incident", "policy", "repair_packet", "declared_amount"]
+GROUP_CITATIONS = {
+    "incident": ("ev-form-incident",),
+    "policy": ("ev-policy-terms",),
+    "repair_packet": ("ev-repair-date", "ev-repair-total", "ev-repair-scope"),
+    "declared_amount": ("ev-form-amount",),
+}
 
 # These are the approved clauses in STARTER_CONTRACT_SHA256. Keep the excerpts
 # independent of the evidence store so even malformed inputs cannot replace them.
@@ -44,14 +54,16 @@ fraud review. Either conflict alone requires human review. A mechanical-only los
 For automatic collision coverage, check the policy's collision line and date bounds, and deduct
 the policy deductible from the verified total, with a zero minimum.
 
-Include ev-form-incident, and include ev-policy-terms when a policy is supplied. When citing a
-repair packet, its fields are ev-repair-date, ev-repair-total, and ev-repair-scope. Cite matching
-image evidence IDs when scope is applicable. Cite ev-form-amount for an amount contradiction.
-Omit unrelated repair findings for a mechanical exclusion. Cite C-01 and C-05 for coverage,
-C-02 for mechanical exclusion, C-03 for missing or uncertain repair evidence, and C-01 and C-04
-for a material packet conflict. Each used C-XX policy clause needs its matching ev-clause-c-xx
-evidence ID as well. Keep applicable_clause_ids equal to the cited policy clause IDs. Do not
-invent source facts, IDs or clauses."""
+Select evidence_groups: incident for the reported event, policy when supplied, repair_packet
+when relying on an estimate, declared_amount only for a material amount contradiction.
+For applicable repair scope copy each matching images[].evidence_id to image_evidence_ids.
+For mechanical exclusion omit unrelated repair and image findings."""
+
+CLAUSE_INSTRUCTIONS = """Choose the clauses that determine this outcome. For an accepted covered
+collision select C-01 and C-05. For a mechanical exclusion select C-02 alone. For missing or
+uncertain repair evidence or one ordinary reconciliation conflict select C-03 alone. For the
+two material packet contradictions select C-01 and C-04. For inactive collision coverage select
+C-01 alone. An available clause is applicable only when its condition is met."""
 
 
 class ProposalInput(model_gateway.GatewayEvidencePayload):
@@ -65,7 +77,8 @@ class DecisionProposal(BaseModel):
     decision: Literal["covered", "not_covered", "undetermined"]
     route: Literal["automatic", "human_review", "fraud_review"]
     eligible_amount_cents: Annotated[int, Field(ge=0, le=10**15)] | None
-    citations: Annotated[list[Citation], Field(max_length=64)]
+    evidence_groups: Annotated[list[EvidenceGroup], Field(max_length=4)]
+    image_evidence_ids: Annotated[list[EvidenceId], Field(max_length=25)]
     applicable_clause_ids: Annotated[list[ClauseId], Field(max_length=5)]
 
 
@@ -80,17 +93,28 @@ def propose_decision(
         clause_id: APPROVED_CLAUSES[clause_id]
         for clause_id in projection["clause_ids"]
     }
-    result = model_gateway.complete_structured(
-        "proposal",
-        ProposalInput(snapshot=projection, approved_clauses=approved),
-        DecisionProposal,
-        instructions=PROPOSAL_INSTRUCTIONS,
-    )
-    clause_ids = {citation for citation in result.citations if citation.startswith("C-")}
-    if len(result.applicable_clause_ids) != len(clause_ids) or set(result.applicable_clause_ids) != clause_ids:
-        raise model_gateway.ModelGatewayError("proposal_clause_mismatch")
-
-    citations = result.citations
+    payload = ProposalInput(snapshot=projection, approved_clauses=approved)
+    isolation = os.environ.get("VERICLAIM_PROPOSER_MODE", "process")
+    if isolation == "container":
+        if os.environ.get("VERICLAIM_MODEL_MODE") != "local" or model_gateway._local_provider().model != "ollama_chat/qwen3.5:4b":
+            raise model_gateway.ModelGatewayError("proposer_profile_unsupported")
+        result = _isolated_proposal(payload, run_id)
+    elif isolation == "process":
+        result = model_gateway.complete_structured(
+            "proposal", payload, DecisionProposal,
+            instructions=PROPOSAL_INSTRUCTIONS + "\n" + CLAUSE_INSTRUCTIONS,
+        )
+    else:
+        raise model_gateway.ModelGatewayError("model_config_invalid")
+    available_images = {image["evidence_id"] for image in projection["images"]}
+    if not set(result.image_evidence_ids) <= available_images:
+        raise model_gateway.ModelGatewayError("proposal_image_mismatch")
+    # Expand only the facts and clauses selected by the proposer. Duplicate or
+    # inapplicable selections remain visible to the independent verifier.
+    citations = [item for group in result.evidence_groups for item in GROUP_CITATIONS[group]]
+    citations.extend(result.image_evidence_ids)
+    citations.extend(f"ev-clause-{clause.lower()}" for clause in result.applicable_clause_ids)
+    citations.extend(result.applicable_clause_ids)
     # A valid model may return the same evidence in a different order. Preserve
     # unsupported and duplicate IDs so the verifier can detect them.
     expected_citations = baseline["citations"]
@@ -106,3 +130,38 @@ def propose_decision(
         ),
         "citations": citations,
     }
+
+
+def _isolated_proposal(payload: ProposalInput, run_id: str) -> DecisionProposal:
+    root = Path(__file__).resolve().parents[2]
+    name = "vericlaim-proposal-" + run_id
+    command = ["docker", "compose", "-f", str(root / "compose.proposer.yaml"), "run",
+               "--no-deps", "--pull", "never", "--rm", "-T", "--name", name, "proposer"]
+    try:
+        run = subprocess.run(command, input=payload.model_dump_json().encode(), capture_output=True,
+                             timeout=model_gateway.CALL_BUDGET_SECONDS + 15, cwd=root)
+    except subprocess.TimeoutExpired:
+        try:
+            subprocess.run(["docker", "rm", "-f", name], capture_output=True, timeout=5)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        raise model_gateway.ModelGatewayError("model_timeout") from None
+    except OSError:
+        raise model_gateway.ModelGatewayError("model_unavailable") from None
+    for line in run.stderr.splitlines():
+        prefix = b"VERICLAIM_CALL "
+        if line.startswith(prefix) and len(line) <= 1024:
+            try:
+                attempt = model_gateway.ModelCall.model_validate_json(line.removeprefix(prefix))
+            except ValueError:
+                continue
+            if (attempt.stage == "proposal" and attempt.isolation == "container"
+                and attempt.provider == "ollama" and attempt.model == "ollama_chat/qwen3.5:4b"):
+                model_gateway.record_call(attempt)
+                break
+    if run.returncode or len(run.stdout) > model_gateway.MAX_RESPONSE_BYTES:
+        raise model_gateway.ModelGatewayError("isolated_proposer_unavailable")
+    try:
+        return DecisionProposal.model_validate_json(run.stdout, strict=True)
+    except ValueError:
+        raise model_gateway.ModelGatewayError("model_invalid_response") from None

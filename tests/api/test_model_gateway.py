@@ -83,7 +83,9 @@ def test_real_proposer_builds_evidence_only_provider_request(monkeypatch, mode):
             "decision": baseline["decision"],
             "route": baseline["route"],
             "eligible_amount_cents": baseline["eligible_amount_cents"],
-            "citations": baseline["citations"],
+            "evidence_groups": ["incident", "policy", "repair_packet"],
+            "image_evidence_ids": [image["evidence_id"] for image in
+                                   json.loads(options["messages"][1]["content"])["snapshot"]["images"]],
             "applicable_clause_ids": ["C-01", "C-05"],
         })
 
@@ -173,7 +175,13 @@ def test_hosted_timeout_falls_back_to_local_once_with_remaining_budget(monkeypat
         return sdk_result({"accepted": True})
 
     monkeypatch.setattr(model_gateway, "_completion", timeout_then_accept)
-    assert probe().accepted is True
+    with model_gateway.capture_calls() as attempts:
+        assert probe().accepted is True
+    assert model_gateway.current_calls() == []
+    assert [(a.provider, a.status, a.duration_ms) for a in attempts] == [
+        ("openai", "model_timeout", 18000), ("ollama", "ok", 1000),
+    ]
+    assert [a.estimated_provider_cost_usd for a in attempts] == [None, 0.0]
     hosted, local = calls
     assert hosted["timeout"] == model_gateway.HOSTED_TIMEOUT_SECONDS
     assert local["timeout"] == model_gateway.CALL_BUDGET_SECONDS - 18

@@ -32,6 +32,8 @@ Open `/claims/<run_id>` on the reviewer UI using the IDs in `data/raw/mvp-integr
 
 ## Local acceptance evidence
 
+The original handoff runs below document the behavior before the text-model fix. The later single-workstation release passed the synthetic semantic case with live Qwen and the Docker verifier. See the [release measurements](../../results/REPORT.md).
+
 The Windows Python suite passed all 109 tests and 10 subtests with zero skips. The scanned-PDF test ran real English OCR using Tesseract 5.5.5 and checked the extracted amount and page citations. Both the production Next.js build and the TypeScript check passed. On Mounim's laptop the OCR runtime is installed privately under the ignored project data directory. These commands reproduce the Python run from the repository root in one PowerShell session.
 
 ```powershell

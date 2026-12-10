@@ -26,4 +26,23 @@ uv run --locked python -m src.vericlaim.evaluate --verifier container --output r
 
 The evaluator reads the supplied cases, prepares structured snapshots, verifies each decision in a fresh offline container and compares the published result with the labels. Perturbations use isolated temporary copies of the fixture data. The benchmark times include local fixture evaluation and worker startup. With these sample sizes, the nearest-rank p95 is the slowest observed run. The output includes per-case results and verification receipts. [Raw results](common.json) · [Example decision](example-decision.json)
 
-The sample consists of public development fixtures and paired variants. Citation counts measure ID resolution and required clause presence. Live model inference, a protected test split, and a matched single-model comparison still need measurement. This run made zero hosted model calls.
+The sample consists of public development fixtures and paired variants. Citation counts measure ID resolution and required clause presence. This run made zero hosted model calls.
+
+## Local model and deterministic baseline
+
+Both profiles received identical fixture inputs. The assisted API sent normalized evidence to local Qwen3.5:4b and independently verified the proposed payout, route and citations. Both profiles used the separate verifier process for this timing comparison. The table counts a final decision after fallback as a final decision. Proposal acceptance counts only actual accepted model outputs.
+
+| Cohort | Final decision, route and payout matched, each profile | Unsafe / automatic, each profile | Assisted proposals accepted | Contract assessments grounded | Baseline / assisted p95 |
+| --- | --- | --- | --- | --- | --- |
+| Four public organizer claims | 4/4 | 0/2 | 1/4 | 2/4 | 0.26 / 4.22 s |
+| Single-author scenario matrix | 40/40 | 0/12 | 6/40 | 8/40 | 0.24 / 4.19 s |
+
+The scenario matrix used ten templates with four parameter variations each. It covers an eligible collision, a loss below the deductible, mechanical exclusion, missing estimate, partial scope, mismatched side, expired coverage, a date conflict, an amount conflict and both contradictions together. The labels were written and hashed before scoring and kept outside both API data roots. One author generated the scenarios and their expected results. Independent claim-level validation remains open. Times include posting the claim and fetching its saved decision. The model added latency and did not improve final accuracy on either cohort. Both runs used local hardware with zero hosted fees. [Aggregate counts, confusion matrices, timings, model and report hashes](claim-comparison.json)
+
+The separate vision benchmark includes the matched full-packet single-model comparison on four public claims and the 100-photo protected detector evaluation. [Vision benchmark](../eval/vision/results/STATUS.md)
+
+**Live acceptance.** On the synthetic semantic estimate, the local text model validated document spans, grounded the contract and submitted a verified €1,550 proposal with the offline Docker verifier. The review case with the real frozen photo retained three regions and two crop observations. Its document validated, the text model's clauses and proposal failed verification, and the final verified decision routed to human review with no payout. The fresh Docker baseline run reproduced the public fixture outcomes. [Recorded acceptance outcomes](release-smoke.json)
+
+**Isolated proposal acceptance.** With both Docker workers enabled, replay produced a verified €1,550 payout in 22.81 s. The low-quality photo went to human review with no payout in 12.84 s. The semantic estimate passed all three model-stage checks in 16.30 s. These are individual API timings with container startup. The proposal worker used a read-only root filesystem as UID 65532, with only loopback networking and a read-only mount for its chat relay socket. It received the typed projection on stdin. The offline verifier ran separately. [Case IDs and checks](release-smoke.json) · [Run instructions](../SETUP.md#run-the-isolated-local-proposer-and-verifier)
+
+**Release scope.** Mounim exercised both roles on one workstation. Independent review of the protected labels, a second-machine run and the organizer receipt remain open. Hosted routing has transport-stub tests only. All measured inference ran locally. The private browser recording includes the three-region real photo and stays on the workstation with the restricted assets. [Five-minute presenter notes](DEMO.md)

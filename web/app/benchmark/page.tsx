@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { benchmarkCases, benchmarkMetrics } from "../../lib/dashboard-data";
+import comparison from "../../../results/claim-comparison.json";
 
 export const metadata = { title: "Model benchmark" };
 
@@ -10,7 +11,7 @@ export default function BenchmarkPage() {
       <div className="page-heading">
         <div>
           <h1>Model Benchmark</h1>
-          <p>Public synthetic claim evaluation with offline container verification.</p>
+          <p>Verified claim decisions and model proposals on synthetic cases.</p>
         </div>
         <Link className="button secondary" href="/">Back to dashboard</Link>
       </div>
@@ -31,6 +32,23 @@ export default function BenchmarkPage() {
             </tbody>
           </table>
         </div>
+      </section>
+      <section className="panel" aria-labelledby="matched-results">
+        <h2 id="matched-results">Matched baseline and assisted runs</h2>
+        <p>Each pair used the same inputs and a local verifier process. The scenario matrix has
+          four generated variations of each of ten templates, labeled by one author.</p>
+        <div className="table-wrap"><table>
+          <thead><tr><th>Cases</th><th>Profile</th><th>Decision and route correct</th>
+            <th>Unsafe / automatic</th><th>Proposals accepted</th><th>p95</th></tr></thead>
+          <tbody>{comparison.cohorts.flatMap(cohort => Object.entries(cohort.arms).map(([name, arm]) => {
+            const m = arm.metrics;
+            return <tr key={cohort.name + name}><td>{cohort.name}</td><td>{name}</td>
+              <td>{Math.round(m.joint_decision_route_accuracy * m.attempted)} / {m.attempted}</td>
+              <td>{m.unsafe_automatic} / {m.automatic}</td>
+              <td>{name === "assisted" ? cohort.arms.assisted.stage_counts["proposal:verified"] + " / " + m.attempted : "—"}</td>
+              <td>{(m.latency_ms.p95 / 1000).toFixed(2)} s</td></tr>;
+          }))}</tbody>
+        </table></div>
       </section>
     </>
   );

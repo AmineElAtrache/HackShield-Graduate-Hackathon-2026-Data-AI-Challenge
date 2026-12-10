@@ -1,0 +1,170 @@
+{
+  "synthetic_cases": [
+    {
+      "case": "replay",
+      "run_id": "c849b873c07240ae8df473272361454a",
+      "route": "automatic",
+      "eligible_amount_cents": 155000,
+      "vision_profile": "replay",
+      "vision_status": "ok",
+      "verification_isolation": "container",
+      "model_stages": {
+        "proposal": "verified",
+        "contract": "grounded"
+      },
+      "api_elapsed_ms": 10868.797,
+      "checks": {
+        "saved_review_route": true,
+        "exact_payout": true,
+        "decision_receipt": true,
+        "verified_document_state": true,
+        "image_and_sidecar": true,
+        "photo_evidence": true
+      }
+    },
+    {
+      "case": "low_quality",
+      "run_id": "cc9c4fdf56614e5aa77ab3622fee064d",
+      "route": "human_review",
+      "eligible_amount_cents": null,
+      "vision_profile": "replay",
+      "vision_status": "low_quality",
+      "verification_isolation": "container",
+      "model_stages": {
+        "proposal": "verification_rejected",
+        "contract": "grounding_rejected"
+      },
+      "api_elapsed_ms": 4680.605,
+      "checks": {
+        "saved_review_route": true,
+        "exact_payout": true,
+        "decision_receipt": true,
+        "verified_document_state": true,
+        "image_and_sidecar": true,
+        "photo_evidence": true
+      }
+    },
+    {
+      "case": "semantic_verified",
+      "run_id": "099bb0a80704418e88909d23d8948821",
+      "route": "automatic",
+      "eligible_amount_cents": 155000,
+      "vision_profile": "replay",
+      "vision_status": "ok",
+      "verification_isolation": "container",
+      "model_stages": {
+        "document": "validated",
+        "proposal": "verified",
+        "contract": "grounded"
+      },
+      "api_elapsed_ms": 6913.307,
+      "checks": {
+        "saved_review_route": true,
+        "exact_payout": true,
+        "decision_receipt": true,
+        "verified_document_state": true,
+        "image_and_sidecar": true,
+        "photo_evidence": true,
+        "semantic_document_validated": true,
+        "semantic_contract_grounded": true,
+        "semantic_proposal_verified": true
+      }
+    }
+  ],
+  "real_photo": {
+    "run_id": "c471783a7b7f4b968a5f0ef7d8e64379",
+    "profile": "live",
+    "status": "ok",
+    "regions": 3,
+    "observations": 2,
+    "route": "human_review",
+    "receipt": "verified",
+    "stages": {
+      "document": "validated",
+      "proposal": "verification_rejected",
+      "contract": "grounding_rejected"
+    },
+    "proposer": "process"
+  },
+  "hardware": "RTX 4060 Laptop GPU on Mounim's workstation",
+  "model": "qwen3.5:4b",
+  "verifier": "container",
+  "synthetic_cases_proposer": "process",
+  "isolated_proposer": {
+    "mode": "container",
+    "model_transport": "Unix socket to fixed local Ollama chat relay",
+    "verifier": "container",
+    "cases": [
+      {
+        "case": "replay",
+        "run_id": "1eb986bb0f8f4a72a8e749efaeffbb4b",
+        "route": "automatic",
+        "eligible_amount_cents": 155000,
+        "vision_profile": "replay",
+        "vision_status": "ok",
+        "verification_isolation": "container",
+        "model_stages": {
+          "proposal": "verified",
+          "contract": "grounded"
+        },
+        "api_elapsed_ms": 22812.945,
+        "checks": {
+          "saved_review_route": true,
+          "exact_payout": true,
+          "decision_receipt": true,
+          "verified_document_state": true,
+          "image_and_sidecar": true,
+          "photo_evidence": true
+        }
+      },
+      {
+        "case": "low_quality",
+        "run_id": "04b745e6da8b40c1a8abb07e83c503d5",
+        "route": "human_review",
+        "eligible_amount_cents": null,
+        "vision_profile": "replay",
+        "vision_status": "low_quality",
+        "verification_isolation": "container",
+        "model_stages": {
+          "proposal": "verification_rejected",
+          "contract": "grounding_rejected"
+        },
+        "api_elapsed_ms": 12839.308,
+        "checks": {
+          "saved_review_route": true,
+          "exact_payout": true,
+          "decision_receipt": true,
+          "verified_document_state": true,
+          "image_and_sidecar": true,
+          "photo_evidence": true
+        }
+      },
+      {
+        "case": "semantic_verified",
+        "run_id": "785d775a4dc84491b666c5423475dbb1",
+        "route": "automatic",
+        "eligible_amount_cents": 155000,
+        "vision_profile": "replay",
+        "vision_status": "ok",
+        "verification_isolation": "container",
+        "model_stages": {
+          "document": "validated",
+          "proposal": "verified",
+          "contract": "grounded"
+        },
+        "api_elapsed_ms": 16303.236,
+        "checks": {
+          "saved_review_route": true,
+          "exact_payout": true,
+          "decision_receipt": true,
+          "verified_document_state": true,
+          "image_and_sidecar": true,
+          "photo_evidence": true,
+          "semantic_document_validated": true,
+          "semantic_contract_grounded": true,
+          "semantic_proposal_verified": true
+        }
+      }
+    ]
+  }
+}

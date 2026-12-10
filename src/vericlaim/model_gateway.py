@@ -5,6 +5,8 @@ from __future__ import annotations
 import logging
 import os
 import re
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from functools import cache
 from threading import Lock
@@ -12,7 +14,7 @@ from time import monotonic
 from typing import Literal, TypeVar
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 
 Stage = Literal["document", "contract", "proposal"]
@@ -52,6 +54,45 @@ class Provider:
     model: str
     base_url: str
     api_key: str | None = field(default=None, repr=False)
+
+
+class ModelCall(BaseModel):
+    """Content-free receipt for one provider attempt. Durations exclude container startup."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    stage: Stage
+    provider: Literal["ollama", "openai"]
+    model: str = Field(pattern=r"^[a-z0-9][a-z0-9_./:-]{0,159}$")
+    isolation: Literal["process", "container"]
+    status: Literal["ok", "model_unavailable", "model_invalid_response", "model_timeout",
+                    "model_config_invalid", "model_dependency_missing"]
+    duration_ms: int = Field(ge=0)
+    prompt_tokens: int | None = Field(ge=0)
+    completion_tokens: int | None = Field(ge=0)
+    estimated_provider_cost_usd: float | None = Field(ge=0)
+
+
+_calls: ContextVar[list[ModelCall] | None] = ContextVar("vericlaim_model_calls", default=None)
+
+
+@contextmanager
+def capture_calls():
+    calls: list[ModelCall] = []
+    token = _calls.set(calls)
+    try:
+        yield calls
+    finally:
+        _calls.reset(token)
+
+
+def current_calls() -> list[ModelCall]:
+    return list(_calls.get() or ())
+
+
+def record_call(call: ModelCall) -> None:
+    calls = _calls.get()
+    if calls is not None:
+        calls.append(call)
 
 
 def model_enabled() -> bool:
@@ -114,7 +155,7 @@ def _load_sdk():
     return litellm
 
 
-def _completion(**options):
+def _completion(*, provider_socket: str | None = None, **options):
     """Small SDK seam so contract tests can capture the exact outbound request."""
     litellm = _load_sdk()
     import httpx
@@ -128,6 +169,7 @@ def _completion(**options):
 
     with httpx.Client(
         trust_env=False, follow_redirects=False, event_hooks={"request": [same_origin]},
+        transport=httpx.HTTPTransport(uds=provider_socket) if provider_socket else None,
     ) as transport:
         if options["model"].startswith("ollama_chat/"):
             from litellm.llms.custom_httpx.http_handler import HTTPHandler
@@ -145,13 +187,14 @@ def _completion(**options):
 
 def _request(
     stage: Stage, provider: Provider, instructions: str, payload_json: str,
-    response_model: type[T], timeout: float,
+    response_model: type[T], timeout: float, *, provider_socket: str | None = None,
 ) -> T:
     started = monotonic()
     status = "model_unavailable"
     usage = None
     try:
         response = _completion(
+            **({"provider_socket": provider_socket} if provider_socket else {}),
             model=provider.model,
             api_base=provider.base_url,
             api_key=provider.api_key if provider.name == "openai" else "vericlaim-local",
@@ -172,7 +215,7 @@ def _request(
             num_retries=0,
             stream=False,
             reasoning_effort="none",
-            **({"store": False} if provider.name == "openai" else {}),
+            **({"store": False} if provider.name == "openai" else {"temperature": 0}),
         )
         usage = getattr(response, "usage", None)
         message = response.choices[0].message
@@ -197,10 +240,19 @@ def _request(
             status = "model_timeout"
         raise ModelGatewayError(status) from None
     finally:
+        duration_ms = int((monotonic() - started) * 1000)
+        if _calls.get() is not None:
+            record_call(ModelCall(
+                stage=stage, provider=provider.name, model=provider.model,
+                isolation="container" if provider_socket else "process", status=status,
+                duration_ms=duration_ms, prompt_tokens=getattr(usage, "prompt_tokens", None),
+                completion_tokens=getattr(usage, "completion_tokens", None),
+                estimated_provider_cost_usd=0.0 if provider.name == "ollama" else None,
+            ))
         LOGGER.info(
             "model_gateway stage=%s provider=%s model=%s status=%s duration_ms=%d "
             "prompt_tokens=%s completion_tokens=%s",
-            stage, provider.name, provider.model, status, (monotonic() - started) * 1000,
+            stage, provider.name, provider.model, status, duration_ms,
             getattr(usage, "prompt_tokens", None), getattr(usage, "completion_tokens", None),
         )
 

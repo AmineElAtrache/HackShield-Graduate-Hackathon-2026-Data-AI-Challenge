@@ -1,7 +1,7 @@
 export const fixtureIds = ["CLM-SYN-001", "CLM-SYN-002", "CLM-SYN-003", "CLM-SYN-004"] as const;
 
 export type Route = "automatic" | "human_review" | "fraud_review";
-export type ReviewStatus = "pending" | "evidence_requested";
+export type ReviewStatus = "pending" | "evidence_requested" | "superseded";
 
 export interface Evidence {
   evidence_id: string;
@@ -103,6 +103,8 @@ export interface ClaimRun {
   } | null;
   photo?: PhotoAttachment | null;
   review: ReviewState | null;
+  predecessor_run_id?: string | null;
+  successor_run_id?: string | null;
   verification?: {
     status: "verified";
     isolation: "container" | "process";

@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, StringConstraints
 
 from .semantic_assessment import SemanticAssessment
+from .model_gateway import ModelCall
 from .vision import Dimension, VisionId, VisionResult
 
 
@@ -134,7 +135,14 @@ class UploadedClaimResponse(FixtureClaimResponse):
     photo: PhotoIntakeResponse | None = None
 
 
-ReviewStatus = Literal["pending", "evidence_requested"]
+ReviewStatus = Literal["pending", "evidence_requested", "superseded"]
+
+
+class EstimateCorrection(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    expected_revision: Annotated[int, Field(ge=0)]
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
 
 
 class ReviewActionRequest(BaseModel):
@@ -149,7 +157,7 @@ class ReviewActionRequest(BaseModel):
 
 class ReviewEventResponse(BaseModel):
     event_id: str
-    action: Literal["request_more_evidence"]
+    action: Literal["request_more_evidence", "replace_estimate"]
     actor: Literal["local_reviewer"]
     reason: str
     created_at: str
@@ -174,12 +182,16 @@ class VerificationReceipt(BaseModel):
 
 class SavedClaimResponse(FixtureClaimResponse):
     run_id: str
+    predecessor_run_id: str | None = None
+    successor_run_id: str | None = None
     created_at: str
     document: DocumentIntakeResponse | None = None
     photo: PhotoIntakeResponse | None = None
     review: ReviewStateResponse | None
     verification: VerificationReceipt | None = None
     model_stages: dict[str, str] | None = None
+    model_calls: list[ModelCall] = Field(default_factory=list)
+    proposal_rejection_reason: str | None = None
     semantic_assessment: SemanticAssessment | None = None
 
 

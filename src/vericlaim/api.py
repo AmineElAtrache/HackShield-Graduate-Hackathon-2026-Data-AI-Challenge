@@ -15,6 +15,7 @@ from starlette.datastructures import UploadFile
 from . import intake, store
 from .arbiter import Evidence
 from .contracts import (
+    EstimateCorrection,
     DraftLetterResponse,
     DecisionResponse,
     DocumentIntakeResponse,
@@ -31,7 +32,7 @@ from .contracts import (
 from .documents import DocumentError, read_pdf_estimate
 from .fixtures import Claim
 from .letters import render_draft
-from .model_gateway import ModelGatewayError, model_enabled
+from .model_gateway import ModelGatewayError, capture_calls, current_calls, model_enabled
 from .model_proposal import propose_decision
 from .pipeline import PreparedEvaluation, UnknownFixtureError, get_fixture_claim, prepare_claim, prepare_uploaded_claim
 from .semantic_assessment import assess_claim, assessment_enabled
@@ -73,7 +74,8 @@ def evaluate_fixture(request: FixtureClaimRequest, response: Response) -> Fixtur
             detail={"code": "fixture_not_found", "message": "Unknown synthetic claim ID."},
         ) from None
     validated = FixtureClaimResponse.model_validate(evaluation.result)
-    _set_run_headers(response, _verify_and_save(evaluation, validated))
+    with capture_calls():
+        _set_run_headers(response, _verify_and_save(evaluation, validated))
     return validated
 
 
@@ -165,11 +167,13 @@ def _set_run_headers(response: Response, run_id: str) -> None:
 def _verify_and_save(
     evaluation: PreparedEvaluation, response: FixtureClaimResponse,
     model_stages: dict[str, str] | None = None,
+    correction: tuple[str, int, str] | None = None,
 ) -> str:
     run_id = uuid4().hex
     result = response.model_dump(mode="json")
     stages = dict(model_stages or {})
     assessment = None
+    rejection = None
     try:
         public_evidence = result["evidence_store"]
         if (
@@ -191,7 +195,8 @@ def _verify_and_save(
                 )
             except ModelGatewayError as exc:
                 stages["proposal"] = exc.code
-            except (VerificationError, ValidationError):
+            except (VerificationError, ValidationError) as exc:
+                rejection = exc.code if isinstance(exc, VerificationError) else "invalid_decision_schema"
                 stages["proposal"] = "verification_rejected"
             else:
                 response.decision = DecisionResponse.model_validate(candidate)
@@ -217,7 +222,11 @@ def _verify_and_save(
         saved["semantic_assessment"] = assessment.model_dump(mode="json")
     if stages:
         saved["model_stages"] = stages
-    return store.save_run(DB_PATH, saved, run_id=run_id)
+    if rejection:
+        saved["proposal_rejection_reason"] = rejection
+    if calls := current_calls():
+        saved["model_calls"] = [call.model_dump(mode="json") for call in calls]
+    return store.save_run(DB_PATH, saved, run_id=run_id, correction=correction)
 
 
 def _get_run(run_id: str) -> SavedClaimResponse:
@@ -257,6 +266,47 @@ def draft_letter(run_id: str) -> DraftLetterResponse:
     return DraftLetterResponse(draft=render_draft(saved.decision.model_dump()))
 
 
+@app.post("/api/reviews/{run_id}/estimate")
+async def replace_estimate(run_id: str, request: Request, response: Response) -> UploadedClaimResponse:
+    intake.check_upload_envelope(request)
+    async with request.form(max_files=1, max_fields=2, max_part_size=4096) as form:
+        pdf = form.get("estimate")
+        if (set(form) != {"expected_revision", "reason", "estimate"}
+            or len(form.multi_items()) != 3 or not isinstance(pdf, UploadFile)):
+            raise HTTPException(422, detail={"code": "invalid_correction"})
+        try:
+            correction = EstimateCorrection.model_validate({
+                "expected_revision": form["expected_revision"], "reason": form["reason"],
+            })
+        except ValidationError:
+            raise HTTPException(422, detail={"code": "invalid_correction"}) from None
+        replacement = (await pdf.read(intake.MAX_PDF_BYTES + 1), pdf.content_type)
+
+    def rerun():
+        parent = _get_run(run_id)
+        if (parent.review is None or parent.review.status != "evidence_requested"
+            or parent.review.revision != correction.expected_revision):
+            raise store.ReviewConflict(run_id)
+        try:
+            claim = get_fixture_claim(DATA_ROOT, parent.decision.claim_id)
+        except UnknownFixtureError:
+            raise HTTPException(409, detail={"code": "original_claim_unavailable"}) from None
+        photo = parent.photo
+        if photo:
+            original = VAULT_ROOT / (photo.attachment_id + intake.PHOTO_EXTENSIONS[photo.content_type])
+            if not original.is_file():
+                raise HTTPException(409, detail={"code": "original_photo_unavailable"})
+        return _evaluate_upload(claim, replacement, None, None, parent=parent,
+                                correction=(run_id, correction.expected_revision, correction.reason))
+
+    try:
+        result, new_id = await run_in_threadpool(rerun)
+    except store.ReviewConflict:
+        raise HTTPException(409, detail={"code": "review_conflict"}) from None
+    _set_run_headers(response, new_id)
+    return result
+
+
 @app.get("/api/claims/{run_id}/attachments/{attachment_id}")
 def download_attachment(run_id: str, attachment_id: str) -> FileResponse:
     if not re.fullmatch(r"att-[0-9a-f]{32}", attachment_id):
@@ -293,13 +343,17 @@ def _read_vision(claim: UploadClaimRequest, vision_json: str | None) -> VisionRe
     return result
 
 
+@capture_calls()
 def _evaluate_upload(
     claim: Claim,
     estimate_file: tuple[bytes, str | None] | None,
     photo_file: tuple[bytes, str | None] | None,
     vision: VisionResult | None,
+    *, correction: tuple[str, int, str] | None = None, parent: SavedClaimResponse | None = None,
 ) -> tuple[UploadedClaimResponse, str]:
-    photo = None
+    # A corrected estimate reuses the already validated attachment. The vault
+    # contains its sanitized display copy; its bytes can differ from the upload.
+    photo = parent.photo if parent else None
     document = None
     stored_paths: list[Path] = []
     model_stages: dict[str, str] = {}
@@ -309,7 +363,11 @@ def _evaluate_upload(
             photo, path = intake.store_photo(VAULT_ROOT, content, content_type, vision)
             stored_paths.append(path)
 
-        if vision is not None:
+        if parent:
+            # Older API runs can have a validated vision sidecar without a stored photo.
+            photo_evidence = next((Evidence(**item.model_dump()) for item in parent.evidence_store.evidences
+                                   if item.evidence_id == "ev-supplied-vision"), None)
+        elif vision is not None:
             photo_evidence = vision_evidence(vision, attachment_id=photo.attachment_id if photo else None)
         elif photo is not None:
             photo_evidence = Evidence(
@@ -339,7 +397,12 @@ def _evaluate_upload(
         result = UploadedClaimResponse.model_validate({
             **evaluation.result, "document": document, "photo": photo,
         })
-        return result, _verify_and_save(evaluation, result, model_stages)
+        if parent:
+            original_facts = [item for item in parent.evidence_store.evidences if item.source_type != "pdf"]
+            rerun_facts = [item for item in result.evidence_store.evidences if item.source_type != "pdf"]
+            if rerun_facts != original_facts:
+                raise HTTPException(409, detail={"code": "original_claim_changed"})
+        return result, _verify_and_save(evaluation, result, model_stages, correction)
     except Exception:
         for path in stored_paths:
             path.unlink(missing_ok=True)

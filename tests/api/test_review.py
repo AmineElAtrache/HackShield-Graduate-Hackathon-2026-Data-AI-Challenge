@@ -43,6 +43,31 @@ def evidence_request(reason="Please submit a dated repair estimate."):
     return {"action": "request_more_evidence", "expected_revision": 0, "reason": reason}
 
 
+async def test_corrected_estimate_creates_one_verified_successor(isolated_storage):
+    async with new_client() as client:
+        original = await upload_estimate(client, native_pdf(["unreadable estimate"]))
+        parent = original.headers["X-Run-Id"]
+        path = f"/api/reviews/{parent}"
+        (await client.post(path + "/actions", json=evidence_request())).raise_for_status()
+
+        async def submit():
+            return await client.post(path + "/estimate", data={"expected_revision": "1", "reason": "Legible copy"},
+                                     files={"estimate": ("new.pdf", native_pdf(ESTIMATE_LINES), "application/pdf")})
+
+        attempts = await asyncio.gather(submit(), submit())
+        assert sorted(r.status_code for r in attempts) == [200, 409]
+        child = next(r.headers["X-Run-Id"] for r in attempts if r.is_success)
+        previous = (await client.get(f"/api/claims/{parent}")).json()
+        current = (await client.get(f"/api/claims/{child}")).json()
+        assert previous["decision"] == original.json()["decision"]
+        assert previous["successor_run_id"] == child and current["predecessor_run_id"] == parent
+        assert previous["review"]["events"][-1]["reason"] == "Legible copy"
+        assert previous["review"]["status"] == "superseded"
+        assert current["verification"]["run_id"] == child
+        assert current["decision"]["eligible_amount_cents"] == 155000
+        assert (await client.get("/api/reviews")).json()["reviews"] == []
+
+
 async def test_bundled_results_are_persisted_as_distinct_runs(isolated_storage):
     async with new_client() as client:
         first_id, first_result = await create_fixture(client, "CLM-SYN-001")

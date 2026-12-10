@@ -45,6 +45,8 @@ export default async function ClaimPage({ params }: { params: Promise<{ runId: s
         <div>
           <p className="breadcrumbs"><Link href="/reviews">Review queue</Link> <span aria-hidden="true">/</span> Claim detail</p>
           <h1>{decision.claim_id}</h1>
+          {run.predecessor_run_id && <Link href={"/claims/" + run.predecessor_run_id}>View original decision</Link>}
+          {run.successor_run_id && <Link href={"/claims/" + run.successor_run_id}>View corrected decision</Link>}
           <p><time dateTime={run.created_at}>{formatTime(run.created_at)}</time> · {words(decision.profile)}</p>
         </div>
         <span className={"status " + decision.route}>{routeLabels[decision.route]}</span>
@@ -137,8 +139,11 @@ export default async function ClaimPage({ params }: { params: Promise<{ runId: s
             <section className="panel" aria-labelledby="review-heading">
               <h2 id="review-heading">Review</h2>
               {review.status === "pending" ? (
-                <ReviewForm runId={runId} revision={review.revision} />
-              ) : <p className="review-complete">Evidence requested</p>}
+                <ReviewForm key={review.revision} runId={runId} revision={review.revision} />
+              ) : review.status === "evidence_requested" ? (
+                <><p className="review-complete">Evidence requested</p>
+                  <ReviewForm key={review.revision} runId={runId} revision={review.revision} replace /></>
+              ) : <p className="review-complete">Superseded by a verified rerun</p>}
               {review.events.length ? (
                 <ol className="history">
                   {review.events.map((event) => (

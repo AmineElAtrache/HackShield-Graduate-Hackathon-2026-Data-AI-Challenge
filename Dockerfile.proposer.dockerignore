@@ -1,0 +1,11 @@
+**
+!pyproject.toml
+!uv.lock
+!src/
+!src/vericlaim/
+!src/vericlaim/__init__.py
+!src/vericlaim/arbiter.py
+!src/vericlaim/verifier.py
+!src/vericlaim/model_gateway.py
+!src/vericlaim/model_proposal.py
+!src/vericlaim/proposer_worker.py

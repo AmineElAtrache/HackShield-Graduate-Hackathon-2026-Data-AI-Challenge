@@ -76,6 +76,8 @@ def _measure(client: httpx.Client, label: ExpectedCase) -> dict:
             evidence_store=saved.evidence_store.model_dump(mode="json"),
             verification=receipt.model_dump(mode="json"),
             model_stages=saved.model_stages or {},
+            model_calls=[call.model_dump(mode="json") for call in saved.model_calls],
+            proposal_rejection_reason=saved.proposal_rejection_reason,
         )
     except httpx.HTTPStatusError as exc:
         row["error"] = f"http_{exc.response.status_code}"
