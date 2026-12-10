@@ -12,6 +12,8 @@ from .replay import validate_result
 
 def export_result(trace):
     validate_result(trace)
+    if trace.get("content_sha256") is None:
+        raise ValueError("A photo SHA-256 is required to export a vision trace.")
     # Keep detector order for ties. Never reassign a crop to another region.
     hits = sorted(trace["detections"], key=lambda hit: -hit["confidence"])[:24]
     indices = {hit["region_id"]: int(hit["region_id"].removeprefix("region-")) for hit in hits}

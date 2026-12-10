@@ -10,6 +10,8 @@ The exporter selects up to 24 highest-confidence regions and preserves the numer
 
 ## Rehearse on a workstation
 
+For Amine's independent B4–B5 check, use the [portable workstation handoff](B4_B5.md). It exercises the captured live and replay results, degraded input, wrong-photo rejection and browser region clicks using the CPU application.
+
 1. Install the API and web dependencies from the [merged setup](../../SETUP.md). Prepare the pinned photograph, checkpoint and replay as described in the [vision guide](README.md). Run the live and offline backup commands in that guide. To test the exact same captured output on the second machine, use the authorized original photo and both private traces with the manifest from this revision.
 2. Start the baseline API on loopback port 18200 with model mode off. Start the assisted API on 18201 with model mode local, semantic assessment enabled and `VERICLAIM_OLLAMA_BASE_URL=http://127.0.0.1:11435`. For this rehearsal both APIs used `VERICLAIM_RUNTIME_DIR=data/raw/mvp-integration` (absolute path). The reviewer UI on 13200 used `VERICLAIM_API_URL=http://127.0.0.1:18200`.
 3. Run the commands below from the repository root. The smoke program defaults to the live/replay traces in `data/raw/vision/demo`. Pass `--trace-dir` to select a separate rehearsal directory. It creates a 32-pixel degraded image and sends a different photo against the live hash for the rejection check. For the browser and dataset audit use a separate Python environment with Playwright, Pillow, ImageHash, OpenCV, and scikit-learn, plus an installed Edge browser. The geometry test uses the detector environment.
