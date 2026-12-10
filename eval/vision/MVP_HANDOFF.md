@@ -58,4 +58,6 @@ The synthetic baseline smoke passed replay, degraded-photo and semantic-fallback
 
 ## Release status
 
+The subsequent single-workstation release exercised both roles. The real-photo text model validated the document and the verifier rejected its proposed decision. The photo stayed in human review. On the synthetic semantic estimate the text proposal also passed through an independently isolated local Docker proposer and offline verifier. The reviewer UI supports audited estimate replacement. See the [current release report](../../results/REPORT.md) and [single-presenter demo](../../results/DEMO.md).
+
 Amine's independent machine run, agreement on export policy, joint protected-label review and rehearsal require teammate sign-off. The pinned ML2 repository has no license file and GitHub reports no repository license. The checkpoint and raw photos stay outside Git. Obtain a grant covering checkpoint redistribution before bundling it. The team must confirm the organizer's delivery channel and deadline in SecDojo, approve the tested revision, merge into `BRANCH_Innovators`, and retain the actual submission receipt. [Publisher repository](https://github.com/Phuong6fois7/automatic-car-damage-detection-ml2/tree/e74768f376df29b48458c8bbba188bf701dcca03)

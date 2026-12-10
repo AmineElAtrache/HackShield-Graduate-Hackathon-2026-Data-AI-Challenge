@@ -110,6 +110,16 @@ export interface ClaimRun {
     isolation: "container" | "process";
   } | null;
   model_stages?: Record<string, string> | null;
+  model_calls?: {
+    stage: string;
+    model: string;
+    isolation: "process" | "container";
+    status: string;
+    duration_ms: number;
+    prompt_tokens: number | null;
+    completion_tokens: number | null;
+  }[];
+  proposal_rejection_reason?: string | null;
   semantic_assessment?: {
     scope_relation: "compatible" | "unrelated" | "uncertain" | "insufficient";
     scope_evidence_ids: string[];

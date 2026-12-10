@@ -66,6 +66,26 @@ export default async function ClaimPage({ params }: { params: Promise<{ runId: s
             ))}
           </ul>
         ) : null}
+        {run.proposal_rejection_reason ? (
+          <p>Verifier rejected the proposal · {words(run.proposal_rejection_reason)}</p>
+        ) : null}
+        {run.model_calls?.length ? (
+          <details className="attributes">
+            <summary>Model calls ({run.model_calls.length})</summary>
+            <div className="table-wrap">
+              <table>
+                <thead><tr><th>Stage</th><th>Model</th><th>Worker</th><th>Provider result</th>
+                  <th>Duration</th><th>Input / output tokens</th></tr></thead>
+                <tbody>{run.model_calls.map((call, index) => (
+                  <tr key={index}><td>{words(call.stage)}</td><td>{call.model}</td>
+                    <td>{words(call.isolation)}</td><td>{words(call.status)}</td>
+                    <td>{(call.duration_ms / 1000).toFixed(2)} s</td>
+                    <td>{call.prompt_tokens ?? "—"} / {call.completion_tokens ?? "—"}</td></tr>
+                ))}</tbody>
+              </table>
+            </div>
+          </details>
+        ) : null}
         <p>{decision.explanation}</p>
         <dl className="metrics">
           <div><dt>Coverage</dt><dd>{words(decision.decision)}</dd></div>

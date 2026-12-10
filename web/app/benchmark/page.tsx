@@ -6,6 +6,10 @@ export const metadata = { title: "Model benchmark" };
 
 export default function BenchmarkPage() {
   const metrics = benchmarkMetrics;
+  const cohorts = [
+    ...comparison.cohorts.map(cohort => ({ ...cohort, isolation: "Process" })),
+    ...comparison.isolated.cohorts.map(cohort => ({ ...cohort, isolation: "Docker" })),
+  ];
   return (
     <>
       <div className="page-heading">
@@ -35,14 +39,16 @@ export default function BenchmarkPage() {
       </section>
       <section className="panel" aria-labelledby="matched-results">
         <h2 id="matched-results">Matched baseline and assisted runs</h2>
-        <p>Each pair used the same inputs and a local verifier process. The scenario matrix has
-          four generated variations of each of ten templates, labeled by one author.</p>
+        <p>Both profiles used identical inputs within each comparison. In the Docker run the
+          verifier and assisted proposal worker ran in separate containers. The scenario matrix
+          has four variations of ten templates, labeled by one author.</p>
         <div className="table-wrap"><table>
-          <thead><tr><th>Cases</th><th>Profile</th><th>Decision and route correct</th>
+          <thead><tr><th>Cases</th><th>Isolation</th><th>Profile</th><th>Decision and route correct</th>
             <th>Unsafe / automatic</th><th>Proposals accepted</th><th>p95</th></tr></thead>
-          <tbody>{comparison.cohorts.flatMap(cohort => Object.entries(cohort.arms).map(([name, arm]) => {
+          <tbody>{cohorts.flatMap(cohort => Object.entries(cohort.arms).map(([name, arm]) => {
             const m = arm.metrics;
-            return <tr key={cohort.name + name}><td>{cohort.name}</td><td>{name}</td>
+            return <tr key={cohort.isolation + cohort.name + name}><td>{cohort.name}</td>
+              <td>{cohort.isolation}</td><td>{name}</td>
               <td>{Math.round(m.joint_decision_route_accuracy * m.attempted)} / {m.attempted}</td>
               <td>{m.unsafe_automatic} / {m.automatic}</td>
               <td>{name === "assisted" ? cohort.arms.assisted.stage_counts["proposal:verified"] + " / " + m.attempted : "—"}</td>

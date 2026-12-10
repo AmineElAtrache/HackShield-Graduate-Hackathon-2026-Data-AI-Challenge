@@ -41,8 +41,21 @@ The scenario matrix used ten templates with four parameter variations each. It c
 
 The separate vision benchmark includes the matched full-packet single-model comparison on four public claims and the 100-photo protected detector evaluation. [Vision benchmark](../eval/vision/results/STATUS.md)
 
+### Docker release comparison
+
+The same frozen labels and claim inputs were scored a second time. Both APIs used a fresh offline verification container for each decision. The assisted API also started a separate evidence-only proposal container per claim and called Qwen3.5:4b through its local chat relay. Qwen's measured GPU allocation during the run was 3,140,495,604 bytes on the laptop RTX 4060. No hosted calls were made.
+
+| Cohort | Final decision, route and payout matched, each profile | Unsafe / automatic, each profile | Proposals accepted | Baseline p50 / p95 | Assisted p50 / p95 |
+| --- | --- | --- | --- | --- | --- |
+| Four public claims | 4/4 | 0/2 | 1/4 | 0.58 / 0.65 s | 12.54 / 17.50 s |
+| Single-author scenario matrix | 40/40 | 0/12 | 6/40 | 0.63 / 0.98 s | 12.18 / 13.77 s |
+
+Across the 40 scenarios the gate rejected 34 model proposals and produced verified fallback decisions. The contract check accepted eight assessments. Starting the isolated workers increased latency, with the same final outcomes as the earlier process run. The unsafe count uses expected route, disposition, payout, risk, citation resolution and required clauses. Independent semantic review of every citation remains open. The scenario generator reproduced all 80 files of the original diagnostic, including its separate label file, byte for byte on Windows. [Both comparison runs](claim-comparison.json) · [Scenario generator](../eval/claims/scenario_matrix.py)
+
 **Live acceptance.** On the synthetic semantic estimate, the local text model validated document spans, grounded the contract and submitted a verified €1,550 proposal with the offline Docker verifier. The review case with the real frozen photo retained three regions and two crop observations. Its document validated, the text model's clauses and proposal failed verification, and the final verified decision routed to human review with no payout. The fresh Docker baseline run reproduced the public fixture outcomes. [Recorded acceptance outcomes](release-smoke.json)
 
 **Isolated proposal acceptance.** With both Docker workers enabled, replay produced a verified €1,550 payout in 22.81 s. The low-quality photo went to human review with no payout in 12.84 s. The semantic estimate passed all three model-stage checks in 16.30 s. These are individual API timings with container startup. The proposal worker used a read-only root filesystem as UID 65532, with only loopback networking and a read-only mount for its chat relay socket. It received the typed projection on stdin. The offline verifier ran separately. [Case IDs and checks](release-smoke.json) · [Run instructions](../SETUP.md#run-the-isolated-local-proposer-and-verifier)
+
+**Final rehearsal.** A fresh Windows installation from the committed source passed 130 Python tests and 10 subtests, including scanned-PDF OCR. The production web build and TypeScript check passed. A repeat of the three Docker smoke cases persisted provider, worker, token counts, duration and local provider fees for every attempted model call. The low-quality case recorded the verifier rejection reason `invalid_citations`. In Edge the presenter opened all three real-photo regions, inspected the three model calls on the accepted estimate, and replaced a PDF from the review screen. Both versions remained accessible and the inadequate photo still required human review. [Saved checks and linked run IDs](release-smoke.json)
 
 **Release scope.** Mounim exercised both roles on one workstation. Independent review of the protected labels, a second-machine run and the organizer receipt remain open. Hosted routing has transport-stub tests only. All measured inference ran locally. The private browser recording includes the three-region real photo and stays on the workstation with the restricted assets. [Five-minute presenter notes](DEMO.md)
