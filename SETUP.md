@@ -20,7 +20,16 @@ Open the [review UI](http://127.0.0.1:3000) or [API docs](http://127.0.0.1:8000/
 
 ## Replay photo and PDF together on a CPU
 
-Generate a matching synthetic photo, native PDF estimate, and VisionResult JSON without starting a model.
+The delivery includes matching files. For a CPU-only demonstration, set `$env:VERICLAIM_MODEL_MODE = "off"` in the API terminal before starting it. In the dashboard select `CLM-SYN-001` and upload all three files in one evaluation.
+
+| Photo | Estimate | Vision result | Expected saved case |
+| --- | --- | --- | --- |
+| [Clear synthetic photo](web/public/damage-sample.webp) | [Native PDF](demo/estimate.pdf) | [Two annotated regions](demo/vision-replay.json) | Automatic, €1,550, two clickable regions |
+| [Blurred photo](demo/photo-low-quality.webp) | [Same PDF](demo/estimate.pdf) | [Low-quality result](demo/vision-low-quality.json) | Human review, no payout |
+
+The [alternate-label estimate](demo/estimate-semantic.pdf) and [saved assisted decision](demo/accepted-case.json) document a separate run with local Qwen enabled. Replaying a photo on CPU uses the supplied annotations. A fresh run gets its own case ID.
+
+To regenerate these synthetic inputs locally, use the bundled generator.
 
 ```powershell
 uv run --locked python -m src.vericlaim.vision_smoke

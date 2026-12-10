@@ -1,0 +1,409 @@
+{
+  "decision": {
+    "claim_id": "CLM-SYN-001",
+    "decision": "covered",
+    "coverage_assessment": "covered",
+    "coverage_context": {
+      "date_in_force": true,
+      "collision_line": true
+    },
+    "route": "automatic",
+    "route_reasons": [
+      "covered_collision"
+    ],
+    "fraud_risk": "low",
+    "fraud_score": 0.0,
+    "fraud_signals": [],
+    "eligible_amount_cents": 155000,
+    "eligible_amount_eur": 1550.0,
+    "citations": [
+      "ev-form-incident",
+      "ev-policy-terms",
+      "ev-repair-date",
+      "ev-repair-total",
+      "ev-repair-scope",
+      "ev-supplied-vision",
+      "ev-clause-c-01",
+      "ev-clause-c-05",
+      "C-01",
+      "C-05"
+    ],
+    "confidence": null,
+    "evidence_completeness": "sufficient",
+    "explanation": "The collision is covered. The eligible repair estimate less the deductible yields EUR 1550.00.",
+    "needs_human_review": false,
+    "profile": "native_pdf"
+  },
+  "evidence_store": {
+    "claim_id": "CLM-SYN-001",
+    "domain": "auto",
+    "evidences": [
+      {
+        "evidence_id": "ev-form-incident",
+        "source_type": "form",
+        "source_ref": "claims.json#/incident",
+        "claim": "The claimant supplied the incident date, type and description.",
+        "confidence": 1.0,
+        "attributes": {
+          "evidence_kind": "declaration",
+          "incident_date": "2026-11-17",
+          "incident_type": "collision",
+          "description": "Lateral impact while parking."
+        }
+      },
+      {
+        "evidence_id": "ev-form-amount",
+        "source_type": "form",
+        "source_ref": "claims.json#/estimated_amount_eur",
+        "claim": "The claimant declared EUR 1850.00.",
+        "confidence": 1.0,
+        "attributes": {
+          "evidence_kind": "declaration",
+          "amount_cents": 185000
+        }
+      },
+      {
+        "evidence_id": "ev-policy-terms",
+        "source_type": "contract",
+        "source_ref": "policies.json",
+        "claim": "The policy record supplies dates, coverage and the deductible.",
+        "confidence": 1.0,
+        "attributes": {
+          "evidence_kind": "observation",
+          "policy_id": "POL-SYN-AUTO-001",
+          "effective_from": "2026-01-01",
+          "effective_to": "2026-12-31",
+          "date_in_force": true,
+          "collision_line": true,
+          "deductible_cents": 30000
+        }
+      },
+      {
+        "evidence_id": "ev-clause-c-01",
+        "source_type": "contract",
+        "source_ref": "auto-policy-synthetic.md#C-01",
+        "claim": "Collision damage is covered when the incident occurs between the policy effective dates and the reported damage is consistent with the declared event.",
+        "confidence": 1.0,
+        "attributes": {
+          "evidence_kind": "observation",
+          "clause_id": "C-01"
+        }
+      },
+      {
+        "evidence_id": "ev-clause-c-02",
+        "source_type": "contract",
+        "source_ref": "auto-policy-synthetic.md#C-02",
+        "claim": "Mechanical failure without an insured collision is excluded from `collision_damage` coverage.",
+        "confidence": 1.0,
+        "attributes": {
+          "evidence_kind": "observation",
+          "clause_id": "C-02"
+        }
+      },
+      {
+        "evidence_id": "ev-clause-c-03",
+        "source_type": "contract",
+        "source_ref": "auto-policy-synthetic.md#C-03",
+        "claim": "The claimant must provide a description of the incident and reasonable evidence of the damage. Missing evidence does not prove fraud; it requires human review.",
+        "confidence": 1.0,
+        "attributes": {
+          "evidence_kind": "observation",
+          "clause_id": "C-03"
+        }
+      },
+      {
+        "evidence_id": "ev-clause-c-04",
+        "source_type": "contract",
+        "source_ref": "auto-policy-synthetic.md#C-04",
+        "claim": "Material contradictions between the declared date, the damage description, the repair estimate and available history require a fraud review. A fraud signal is not, by itself, proof of fraud.",
+        "confidence": 1.0,
+        "attributes": {
+          "evidence_kind": "observation",
+          "clause_id": "C-04"
+        }
+      },
+      {
+        "evidence_id": "ev-clause-c-05",
+        "source_type": "contract",
+        "source_ref": "auto-policy-synthetic.md#C-05",
+        "claim": "When a covered claim is accepted, the deductible stated in the policy is subtracted from the eligible repair amount.",
+        "confidence": 1.0,
+        "attributes": {
+          "evidence_kind": "observation",
+          "clause_id": "C-05"
+        }
+      },
+      {
+        "evidence_id": "ev-supplied-vision",
+        "source_type": "image",
+        "source_ref": "att-5c388102ddc54abfb07fe74aa224cbb5",
+        "claim": "The supplied vision analysis returned ok.",
+        "confidence": 1.0,
+        "attributes": {
+          "schema_version": 1,
+          "run_id": "run-photo-smoke-replay",
+          "attachment_id": "att-photo-smoke-replay",
+          "image_sha256": "be88bef151b94df2124e38d9ad90cacac96be321d3be8ad84a3e67e4809ec5ac",
+          "profile": "replay",
+          "status": "ok",
+          "width": 1448,
+          "height": 1086,
+          "quality_reasons": [],
+          "detections": [
+            {
+              "region_index": 0,
+              "damage_type": "dent",
+              "bbox_xyxy": [
+                0.06,
+                0.25,
+                0.5,
+                0.6
+              ],
+              "detector_score": 1.0,
+              "model_version": "manual-replay-v1"
+            },
+            {
+              "region_index": 1,
+              "damage_type": "scratch",
+              "bbox_xyxy": [
+                0.15,
+                0.57,
+                0.9,
+                0.78
+              ],
+              "detector_score": 1.0,
+              "model_version": "manual-replay-v1"
+            }
+          ],
+          "semantic_observations": [
+            {
+              "region_index": 0,
+              "vehicle_part": "rear_left_door",
+              "damage_type": "dent",
+              "visible_severity": "moderate",
+              "strategy": "targeted_crop",
+              "model_version": "manual-replay-v1"
+            },
+            {
+              "region_index": 1,
+              "vehicle_part": "rear_left_door",
+              "damage_type": "scratch",
+              "visible_severity": "moderate",
+              "strategy": "targeted_crop",
+              "model_version": "manual-replay-v1"
+            }
+          ],
+          "elapsed_ms": null,
+          "evidence_kind": "observation",
+          "verification_status": "supplied_vision_result",
+          "observed_damage_parts": [
+            [
+              "door",
+              "left"
+            ]
+          ],
+          "disagreed_regions": []
+        }
+      },
+      {
+        "evidence_id": "ev-repair-date",
+        "source_type": "pdf",
+        "source_ref": "att-dd753190b3b14354b1021eb3c7afa6cb#page=1&line=1",
+        "claim": "The submitted estimate is dated 2026-11-18.",
+        "confidence": 1.0,
+        "attributes": {
+          "evidence_kind": "observation",
+          "issue_date": "2026-11-18",
+          "profile": "native_pdf",
+          "source_span": {
+            "page_number": 1,
+            "start_offset": 0,
+            "end_offset": 25
+          }
+        }
+      },
+      {
+        "evidence_id": "ev-repair-total",
+        "source_type": "pdf",
+        "source_ref": "att-dd753190b3b14354b1021eb3c7afa6cb#page=1&line=7",
+        "claim": "The explicit tax-included estimate total is EUR 1850.00.",
+        "confidence": 1.0,
+        "attributes": {
+          "evidence_kind": "observation",
+          "amount_cents": 185000,
+          "profile": "native_pdf",
+          "source_span": {
+            "page_number": 1,
+            "start_offset": 127,
+            "end_offset": 158
+          }
+        }
+      },
+      {
+        "evidence_id": "ev-repair-scope",
+        "source_type": "pdf",
+        "source_ref": "att-dd753190b3b14354b1021eb3c7afa6cb#page=1&line=2",
+        "claim": "The estimate lists this repair scope: portiere arriere gauche.",
+        "confidence": 1.0,
+        "attributes": {
+          "evidence_kind": "observation",
+          "scope": "portiere arriere gauche",
+          "profile": "native_pdf",
+          "source_span": {
+            "page_number": 1,
+            "start_offset": 26,
+            "end_offset": 63
+          }
+        }
+      }
+    ],
+    "fraud": {
+      "score": 0.0,
+      "signals": []
+    },
+    "consistency": {
+      "status": "consistent",
+      "issues": []
+    },
+    "findings": [
+      {
+        "kind": "repair_packet_reconciliation",
+        "status": "uncertain_relationship",
+        "attachment_relationship": "provisional",
+        "evidence_ids": [
+          "ev-form-incident",
+          "ev-repair-date",
+          "ev-repair-total",
+          "ev-repair-scope",
+          "ev-supplied-vision"
+        ]
+      }
+    ]
+  },
+  "document": {
+    "attachment_id": "att-dd753190b3b14354b1021eb3c7afa6cb",
+    "status": "extracted",
+    "reason": null
+  },
+  "photo": {
+    "attachment_id": "att-5c388102ddc54abfb07fe74aa224cbb5",
+    "content_type": "image/webp",
+    "width": 1448,
+    "height": 1086,
+    "vision": {
+      "schema_version": 1,
+      "run_id": "run-photo-smoke-replay",
+      "attachment_id": "att-photo-smoke-replay",
+      "image_sha256": "be88bef151b94df2124e38d9ad90cacac96be321d3be8ad84a3e67e4809ec5ac",
+      "profile": "replay",
+      "status": "ok",
+      "width": 1448,
+      "height": 1086,
+      "quality_reasons": [],
+      "detections": [
+        {
+          "region_index": 0,
+          "damage_type": "dent",
+          "bbox_xyxy": [
+            0.06,
+            0.25,
+            0.5,
+            0.6
+          ],
+          "detector_score": 1.0,
+          "model_version": "manual-replay-v1"
+        },
+        {
+          "region_index": 1,
+          "damage_type": "scratch",
+          "bbox_xyxy": [
+            0.15,
+            0.57,
+            0.9,
+            0.78
+          ],
+          "detector_score": 1.0,
+          "model_version": "manual-replay-v1"
+        }
+      ],
+      "semantic_observations": [
+        {
+          "region_index": 0,
+          "vehicle_part": "rear_left_door",
+          "damage_type": "dent",
+          "visible_severity": "moderate",
+          "strategy": "targeted_crop",
+          "model_version": "manual-replay-v1"
+        },
+        {
+          "region_index": 1,
+          "vehicle_part": "rear_left_door",
+          "damage_type": "scratch",
+          "visible_severity": "moderate",
+          "strategy": "targeted_crop",
+          "model_version": "manual-replay-v1"
+        }
+      ],
+      "elapsed_ms": null
+    }
+  },
+  "verification": {
+    "status": "verified",
+    "run_id": "b0e4ff06b86d4590b9aaa0ea25dc2f39",
+    "snapshot_sha256": "29ff5ae750aa95afc169133b25497b48fe2aed607116e3401c7e870f3ae8e34a",
+    "decision_sha256": "6cb146f8cb5d4ce19396b0ce5e928c037757cca62aeeb729dd4c263c2d72b421",
+    "isolation": "container"
+  },
+  "semantic_assessment": {
+    "scope_relation": "compatible",
+    "scope_evidence_ids": [
+      "ev-repair-scope",
+      "ev-supplied-vision"
+    ],
+    "applicable_clause_ids": [
+      "C-01",
+      "C-05"
+    ],
+    "material_conflicts": []
+  },
+  "model_stages": {
+    "document": "validated",
+    "proposal": "verified",
+    "contract": "grounded"
+  },
+  "model_calls": [
+    {
+      "stage": "document",
+      "provider": "ollama",
+      "model": "ollama_chat/qwen3.5:4b",
+      "isolation": "process",
+      "status": "ok",
+      "duration_ms": 2524,
+      "prompt_tokens": 319,
+      "completion_tokens": 150,
+      "estimated_provider_cost_usd": 0.0
+    },
+    {
+      "stage": "proposal",
+      "provider": "ollama",
+      "model": "ollama_chat/qwen3.5:4b",
+      "isolation": "container",
+      "status": "ok",
+      "duration_ms": 7716,
+      "prompt_tokens": 754,
+      "completion_tokens": 89,
+      "estimated_provider_cost_usd": 0.0
+    },
+    {
+      "stage": "contract",
+      "provider": "ollama",
+      "model": "ollama_chat/qwen3.5:4b",
+      "isolation": "process",
+      "status": "ok",
+      "duration_ms": 1834,
+      "prompt_tokens": 748,
+      "completion_tokens": 72,
+      "estimated_provider_cost_usd": 0.0
+    }
+  ]
+}

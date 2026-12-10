@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "run_id": "run-photo-smoke-replay",
+  "attachment_id": "att-photo-smoke-replay",
+  "image_sha256": "be88bef151b94df2124e38d9ad90cacac96be321d3be8ad84a3e67e4809ec5ac",
+  "profile": "replay",
+  "status": "ok",
+  "width": 1448,
+  "height": 1086,
+  "quality_reasons": [],
+  "detections": [
+    {
+      "region_index": 0,
+      "damage_type": "dent",
+      "bbox_xyxy": [
+        0.06,
+        0.25,
+        0.5,
+        0.6
+      ],
+      "detector_score": 1.0,
+      "model_version": "manual-replay-v1"
+    },
+    {
+      "region_index": 1,
+      "damage_type": "scratch",
+      "bbox_xyxy": [
+        0.15,
+        0.57,
+        0.9,
+        0.78
+      ],
+      "detector_score": 1.0,
+      "model_version": "manual-replay-v1"
+    }
+  ],
+  "semantic_observations": [
+    {
+      "region_index": 0,
+      "vehicle_part": "rear_left_door",
+      "damage_type": "dent",
+      "visible_severity": "moderate",
+      "strategy": "targeted_crop",
+      "model_version": "manual-replay-v1"
+    },
+    {
+      "region_index": 1,
+      "vehicle_part": "rear_left_door",
+      "damage_type": "scratch",
+      "visible_severity": "moderate",
+      "strategy": "targeted_crop",
+      "model_version": "manual-replay-v1"
+    }
+  ],
+  "elapsed_ms": null
+}

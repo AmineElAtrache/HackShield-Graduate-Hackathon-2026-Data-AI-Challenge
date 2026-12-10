@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "run_id": "run-photo-smoke-low_quality",
+  "attachment_id": "att-photo-smoke-low_quality",
+  "image_sha256": "5cce18c29697b7edd6969bc88176b96dab84c557fb7515b6e3b785e27ce76910",
+  "profile": "replay",
+  "status": "low_quality",
+  "width": 1448,
+  "height": 1086,
+  "quality_reasons": [
+    "synthetic_blur"
+  ],
+  "detections": [],
+  "semantic_observations": [],
+  "elapsed_ms": null
+}
