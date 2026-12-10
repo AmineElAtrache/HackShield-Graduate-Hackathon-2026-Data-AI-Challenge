@@ -1,0 +1,175 @@
+{
+  "model": "autops8",
+  "status": "measured",
+  "split": "development",
+  "sha256": "529602f6390c6f7016dd2ef9e3465a2923cf744589868278fb08b10464c35698",
+  "bytes": 23882275,
+  "device": "CPU",
+  "resolution": 640,
+  "batch": 1,
+  "precision_mode": "fp32",
+  "native_classes": {
+    "0": "dent",
+    "1": "scratch",
+    "2": "crack",
+    "3": "glass_shatter",
+    "4": "lamp_broken",
+    "5": "tire_flat"
+  },
+  "mapped_categories": [
+    "broken_glass",
+    "broken_lamp",
+    "dent",
+    "paint_scratch"
+  ],
+  "load_s": 0.3895721002481878,
+  "images": 100,
+  "errors": 0,
+  "inconclusive_rate": 0.21,
+  "negative_images": 2,
+  "negative_fp_images": 2,
+  "negative_attempted": 2,
+  "mean_ms": 217.96294297091663,
+  "p95_ms": 281.852939655073,
+  "peak_torch_mib": null,
+  "operating_point": {
+    "tp": 42,
+    "fp": 118,
+    "fn": 147,
+    "precision": 0.2625,
+    "recall": 0.2222222222222222,
+    "f1": 0.24068767908309455,
+    "per_class": {
+      "broken_glass": {
+        "tp": 9,
+        "fp": 3,
+        "fn": 11,
+        "precision": 0.75,
+        "recall": 0.45,
+        "f1": 0.5625
+      },
+      "broken_lamp": {
+        "tp": 2,
+        "fp": 8,
+        "fn": 10,
+        "precision": 0.2,
+        "recall": 0.16666666666666666,
+        "f1": 0.18181818181818182
+      },
+      "dent": {
+        "tp": 7,
+        "fp": 28,
+        "fn": 45,
+        "precision": 0.2,
+        "recall": 0.1346153846153846,
+        "f1": 0.16091954022988506
+      },
+      "paint_scratch": {
+        "tp": 24,
+        "fp": 79,
+        "fn": 81,
+        "precision": 0.23300970873786409,
+        "recall": 0.22857142857142856,
+        "f1": 0.23076923076923078
+      }
+    },
+    "confusion_counts": [
+      {
+        "actual": "background",
+        "predicted": "broken_glass",
+        "count": 3
+      },
+      {
+        "actual": "background",
+        "predicted": "broken_lamp",
+        "count": 8
+      },
+      {
+        "actual": "background",
+        "predicted": "dent",
+        "count": 28
+      },
+      {
+        "actual": "background",
+        "predicted": "paint_scratch",
+        "count": 79
+      },
+      {
+        "actual": "broken_glass",
+        "predicted": "background",
+        "count": 11
+      },
+      {
+        "actual": "broken_glass",
+        "predicted": "broken_glass",
+        "count": 9
+      },
+      {
+        "actual": "broken_lamp",
+        "predicted": "background",
+        "count": 10
+      },
+      {
+        "actual": "broken_lamp",
+        "predicted": "broken_lamp",
+        "count": 2
+      },
+      {
+        "actual": "dent",
+        "predicted": "background",
+        "count": 45
+      },
+      {
+        "actual": "dent",
+        "predicted": "dent",
+        "count": 7
+      },
+      {
+        "actual": "paint_scratch",
+        "predicted": "background",
+        "count": 81
+      },
+      {
+        "actual": "paint_scratch",
+        "predicted": "paint_scratch",
+        "count": 24
+      }
+    ]
+  },
+  "box": {
+    "map50_95": 0.13859708808142407,
+    "map50": 0.2134043170564845,
+    "per_class_ap": {
+      "broken_glass": 0.44506785966443124,
+      "broken_lamp": 0.026111319209389056,
+      "dent": 0.023389197692409658,
+      "paint_scratch": 0.059819975759466265
+    }
+  },
+  "common_box": {
+    "map50_95": 0.04160458672593797,
+    "map50": 0.09601103159275673,
+    "per_class_ap": {
+      "dent": 0.023389197692409658,
+      "paint_scratch": 0.059819975759466265
+    }
+  },
+  "common_mask": {
+    "map50_95": 0.024067008568543827,
+    "map50": 0.07823071607173633,
+    "per_class_ap": {
+      "dent": 0.019374040496116608,
+      "paint_scratch": 0.028759976640971047
+    }
+  },
+  "mask": {
+    "map50_95": 0.08065222268320542,
+    "map50": 0.12636702039422223,
+    "per_class_ap": {
+      "broken_glass": 0.27049740688354545,
+      "broken_lamp": 0.003977466712188461,
+      "dent": 0.019374040496116608,
+      "paint_scratch": 0.028759976640971047
+    }
+  }
+}

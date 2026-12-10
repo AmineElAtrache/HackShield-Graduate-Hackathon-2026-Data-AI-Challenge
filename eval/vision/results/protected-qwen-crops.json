@@ -1,0 +1,20 @@
+{
+  "mode": "crops",
+  "detector": "ml2",
+  "split": "protected",
+  "model_digest": "a1b29c246319cdcb1f3842f36d29f198f737c0cf516ba1bcba34b1b974e87980",
+  "attempted": 100,
+  "errors": 0,
+  "image_label_counts": {
+    "tp": 98,
+    "fp": 49,
+    "fn": 95
+  },
+  "micro_f1": 0.5764705882352941,
+  "full_frame_fallbacks": 8,
+  "elapsed_ms": {
+    "p50": 6611.770849907771,
+    "p95": 10024.19263010379
+  },
+  "adapter_sha256": "b30f283d96fbd5d134045f7941a27df1258c508c78cebd535b6540aa2298c05c"
+}

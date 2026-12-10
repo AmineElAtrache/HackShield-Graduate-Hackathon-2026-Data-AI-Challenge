@@ -1,0 +1,19 @@
+{
+  "mode": "full",
+  "detector": "ml2",
+  "model_digest": "a1b29c246319cdcb1f3842f36d29f198f737c0cf516ba1bcba34b1b974e87980",
+  "attempted": 12,
+  "errors": 0,
+  "image_label_counts": {
+    "tp": 11,
+    "fp": 6,
+    "fn": 10
+  },
+  "micro_f1": 0.5789473684210527,
+  "full_frame_fallbacks": 0,
+  "elapsed_ms": {
+    "p50": 1914.1633498948067,
+    "p95": 3533.4406349575142
+  },
+  "adapter_sha256": "b30f283d96fbd5d134045f7941a27df1258c508c78cebd535b6540aa2298c05c"
+}

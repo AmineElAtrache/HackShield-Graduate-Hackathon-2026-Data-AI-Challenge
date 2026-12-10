@@ -1,0 +1,12 @@
+{
+  "sha256": "1e5fcf602cca8ccb532dee7b042c1c3c592076eb264b386918360e033d96a98a",
+  "bytes": 2250947669,
+  "members": 13947,
+  "jpeg_members": 13945,
+  "crc_checked": true,
+  "frozen_image_sha256_matches": {
+    "development": 100,
+    "protected": 100
+  },
+  "annotation_files_identical": 2
+}

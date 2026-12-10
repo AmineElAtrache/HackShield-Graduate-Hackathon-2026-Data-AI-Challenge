@@ -1,0 +1,153 @@
+{
+  "model": "xcar",
+  "status": "measured",
+  "split": "development",
+  "sha256": "99e374165f615881f4afb8f5b2922373918628dfb292c74953ce3e50cb7f271e",
+  "bytes": 40518060,
+  "device": "CPU",
+  "resolution": 640,
+  "batch": 1,
+  "precision_mode": "fp32",
+  "native_classes": {
+    "0": "dirty_stain",
+    "1": "missing_parts",
+    "2": "dent",
+    "3": "scratch_crack",
+    "4": "puncture",
+    "5": "paint_damage",
+    "6": "broken_glass"
+  },
+  "mapped_categories": [
+    "broken_glass",
+    "dent",
+    "missing_part",
+    "puncture"
+  ],
+  "load_s": 0.8428334998898208,
+  "images": 100,
+  "errors": 0,
+  "inconclusive_rate": 0.08,
+  "negative_images": 2,
+  "negative_fp_images": 2,
+  "negative_attempted": 2,
+  "mean_ms": 269.2000599997118,
+  "p95_ms": 311.7174802813679,
+  "peak_torch_mib": null,
+  "operating_point": {
+    "tp": 55,
+    "fp": 39,
+    "fn": 49,
+    "precision": 0.5851063829787234,
+    "recall": 0.5288461538461539,
+    "f1": 0.5555555555555556,
+    "per_class": {
+      "broken_glass": {
+        "tp": 16,
+        "fp": 2,
+        "fn": 4,
+        "precision": 0.8888888888888888,
+        "recall": 0.8,
+        "f1": 0.8421052631578947
+      },
+      "dent": {
+        "tp": 18,
+        "fp": 25,
+        "fn": 34,
+        "precision": 0.4186046511627907,
+        "recall": 0.34615384615384615,
+        "f1": 0.37894736842105264
+      },
+      "missing_part": {
+        "tp": 14,
+        "fp": 4,
+        "fn": 2,
+        "precision": 0.7777777777777778,
+        "recall": 0.875,
+        "f1": 0.8235294117647058
+      },
+      "puncture": {
+        "tp": 7,
+        "fp": 8,
+        "fn": 9,
+        "precision": 0.4666666666666667,
+        "recall": 0.4375,
+        "f1": 0.45161290322580644
+      }
+    },
+    "confusion_counts": [
+      {
+        "actual": "background",
+        "predicted": "broken_glass",
+        "count": 2
+      },
+      {
+        "actual": "background",
+        "predicted": "dent",
+        "count": 25
+      },
+      {
+        "actual": "background",
+        "predicted": "missing_part",
+        "count": 4
+      },
+      {
+        "actual": "background",
+        "predicted": "puncture",
+        "count": 8
+      },
+      {
+        "actual": "broken_glass",
+        "predicted": "background",
+        "count": 4
+      },
+      {
+        "actual": "broken_glass",
+        "predicted": "broken_glass",
+        "count": 16
+      },
+      {
+        "actual": "dent",
+        "predicted": "background",
+        "count": 34
+      },
+      {
+        "actual": "dent",
+        "predicted": "dent",
+        "count": 18
+      },
+      {
+        "actual": "missing_part",
+        "predicted": "background",
+        "count": 2
+      },
+      {
+        "actual": "missing_part",
+        "predicted": "missing_part",
+        "count": 14
+      },
+      {
+        "actual": "puncture",
+        "predicted": "background",
+        "count": 9
+      },
+      {
+        "actual": "puncture",
+        "predicted": "puncture",
+        "count": 7
+      }
+    ]
+  },
+  "box": {
+    "map50_95": 0.39213437547038005,
+    "map50": 0.5627502431581157,
+    "per_class_ap": {
+      "broken_glass": 0.7306832462651186,
+      "dent": 0.08636419244441822,
+      "missing_part": 0.5088150309628803,
+      "puncture": 0.24267503220910325
+    }
+  },
+  "common_box": null,
+  "common_mask": null,
+  "mask": null
+}

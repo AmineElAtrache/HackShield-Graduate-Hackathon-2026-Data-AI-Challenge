@@ -1,0 +1,143 @@
+{
+  "measured_host": {
+    "gpus": [
+      "NVIDIA GeForce RTX 4060 Laptop GPU, 617.42, 8188"
+    ],
+    "processor": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "python": "3.11.9",
+    "packages": {
+      "torch": "2.12.1",
+      "torchvision": "0.27.1+cpu",
+      "ultralytics": "8.4.26",
+      "opencv-python-headless": "4.12.0.88",
+      "pycocotools": "2.0.10",
+      "onnx": "1.20.1",
+      "onnxruntime-directml": "1.24.4",
+      "pillow": "12.2.0",
+      "numpy": "2.4.6"
+    }
+  },
+  "selected": "ml2",
+  "license_notes": "README.md",
+  "models": [
+    {
+      "name": "autops11",
+      "source": "https://huggingface.co/abdullahg7/AUTOPS-yolo_models/resolve/a20e620aa749c3edee56713cdde174919c1f3c2b/V2.8.4.226/best.pt",
+      "sha256": "78e75d378a10db04ce83e5019ef37f42b211f99e9a8bf229352ffd1e4a78b50a",
+      "onnx_sha256": "72c6112874a915ff571cee8d014cb7e34cd1bb58f26271143b0cbe7ce7054078"
+    },
+    {
+      "name": "autops26",
+      "source": "https://huggingface.co/abdullahg7/AUTOPS-yolo_models/resolve/a20e620aa749c3edee56713cdde174919c1f3c2b/V3.0.8.4.226/best.pt",
+      "sha256": "0ac6087cacf87479177619e4411fe347f387e00c21bdf3688a2014225aa5eb06",
+      "onnx_sha256": "8eb1b07f815720aaa2848a8c5d5d90dd3ba897cfde27a7a7f83d97f98da30442"
+    },
+    {
+      "name": "autops8",
+      "source": "https://huggingface.co/abdullahg7/AUTOPS-yolo_models/resolve/a20e620aa749c3edee56713cdde174919c1f3c2b/V2.8.0.196/best.pt",
+      "sha256": "529602f6390c6f7016dd2ef9e3465a2923cf744589868278fb08b10464c35698",
+      "onnx_sha256": "2dbf2c2ee733912cdff4dc1f1431665085a55e131941e52a739b9364f80fe783"
+    },
+    {
+      "name": "ml2",
+      "source": "https://raw.githubusercontent.com/Phuong6fois7/automatic-car-damage-detection-ml2/e74768f376df29b48458c8bbba188bf701dcca03/models/best%20%281%29.zip",
+      "sha256": "6e932c8b5d01682c718d469403f39ce7799dc4e8dc33a544673f03c044e7ece6",
+      "onnx_sha256": "3bb1527dc02e0089f89c27e38b25e8138457e47d77e575e15128a59da267c5b7"
+    },
+    {
+      "name": "xcar",
+      "source": "https://raw.githubusercontent.com/DileepreddeS/XCarDamage/7c9ef5acc3fccf96d82ac6c7adf78d087c29cbf5/backend/best.pt",
+      "sha256": "99e374165f615881f4afb8f5b2922373918628dfb292c74953ce3e50cb7f271e",
+      "onnx_sha256": "0a1f47bc2f2981ff2828c6fe3070fa1f19a51beb45f8cc8e8710c990edb72d7e"
+    },
+    {
+      "name": "yolov8s-worldv2",
+      "source": "https://github.com/ultralytics/assets/releases/download/v8.3.0/yolov8s-worldv2.pt",
+      "sha256": "9b2c17ab6124a913e9b3a5c170617920d91b0f01111a8479da69f00e2cf27792",
+      "onnx_sha256": "cf5c63f4ce5bbc763acadbf4784c08193171a9038bace4fe4d73c4ee582b1ffd"
+    }
+  ],
+  "notebooks": [
+    {
+      "file": "01_eda.ipynb",
+      "source": "https://raw.githubusercontent.com/Phuong6fois7/automatic-car-damage-detection-ml2/e74768f376df29b48458c8bbba188bf701dcca03/notebooks/01_eda.ipynb",
+      "sha256": "0724a8be00ec7b902f2ed09fb54be1dea773e23bf16138185a6c83ae53f56828"
+    },
+    {
+      "file": "02_preprocessing.ipynb",
+      "source": "https://raw.githubusercontent.com/Phuong6fois7/automatic-car-damage-detection-ml2/e74768f376df29b48458c8bbba188bf701dcca03/notebooks/02_preprocessing.ipynb",
+      "sha256": "43298b84c6d6bd103a0f3af9a606d32c24a22738b8d32e7145329a426990325d"
+    },
+    {
+      "file": "03_augmentation_convergence.ipynb",
+      "source": "https://raw.githubusercontent.com/Phuong6fois7/automatic-car-damage-detection-ml2/e74768f376df29b48458c8bbba188bf701dcca03/notebooks/03_augmentation_convergence.ipynb",
+      "sha256": "86464bdab0b0dab6dc1d6f6326fb2c5fcfc896c568429d33c9f1a5c2fb61694f"
+    },
+    {
+      "file": "04_model_training.ipynb",
+      "source": "https://raw.githubusercontent.com/Phuong6fois7/automatic-car-damage-detection-ml2/e74768f376df29b48458c8bbba188bf701dcca03/notebooks/04_model_training.ipynb",
+      "sha256": "dc751d0d3f1941fafeda71fb53d22053ab5d23a19e771e1e9de5c32e9475829e"
+    },
+    {
+      "file": "05_model_evaluation.ipynb",
+      "source": "https://raw.githubusercontent.com/Phuong6fois7/automatic-car-damage-detection-ml2/e74768f376df29b48458c8bbba188bf701dcca03/notebooks/05_model_evaluation.ipynb",
+      "sha256": "628907d617019dcfdf7d6adabf0df091a27f67ebc0d8af8a6dd1473b5bbee306"
+    },
+    {
+      "file": "06_streamlit_application.ipynb",
+      "source": "https://raw.githubusercontent.com/Phuong6fois7/automatic-car-damage-detection-ml2/e74768f376df29b48458c8bbba188bf701dcca03/notebooks/06_streamlit_application.ipynb",
+      "sha256": "223dd513e1a49395fbb97ef2d39061302201c4133336e2dfbe41e84e8721928e"
+    }
+  ],
+  "dataset": {
+    "source": "https://www.kaggle.com/datasets/hendrichscullen/vehide-dataset-automatic-vehicle-damage-detection",
+    "split": "results/frozen-split.json",
+    "sample_sha256": "3effeb28a1a8202d235473b697eb81ce5d4fbc772276d9db25d456138d78be74"
+  },
+  "controls": [
+    {
+      "id": "329429",
+      "title": "File:1928 Model A Ford.jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/0/0c/1928_Model_A_Ford.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+      "sha1": "8225329ebd3e3860f47463a13f92daebbebfa989",
+      "license": "CC BY 2.0",
+      "author": "<a rel=\"nofollow\" class=\"external text\" href=\"https://www.flickr.com/photos/smith/\">Richard Smith</a>",
+      "observation": "no obvious exterior damage in reviewed view"
+    },
+    {
+      "id": "29171275",
+      "title": "File:2013 Porsche 911 Carrera 4S (991) (9626546987).jpg",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/c/c6/2013_Porsche_911_Carrera_4S_%28991%29_%289626546987%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+      "sha1": "8ec5e41fc9948ad31a5047350d8735ed508665ec",
+      "license": "CC BY-SA 2.0",
+      "author": "<a rel=\"nofollow\" class=\"external text\" href=\"https://www.flickr.com/people/34698467@N03\">David Villarreal Fern\u00e1ndez</a>",
+      "observation": "no obvious exterior damage in reviewed view"
+    }
+  ],
+  "qwen": {
+    "tag": "qwen3-vl:4b",
+    "quantization": "Q4_K_M",
+    "runtime": "Ollama Vulkan",
+    "digest": "a1b29c246319cdcb1f3842f36d29f198f737c0cf516ba1bcba34b1b974e87980"
+  },
+  "demo_configuration": {
+    "device": "dml",
+    "detector_options": {
+      "imgsz": 640,
+      "conf": 0.25,
+      "iou": 0.7,
+      "max_det": 100
+    },
+    "sources": {
+      "eval/vision/infer.py": "bafebe83e0355446e2af6f98b956867eb0c63dbd01905b5010d084a822d58f75",
+      "eval/vision/detector.py": "a370bfabd375ea2823da0655ae9173d5cdb4bb592902321380d3d404bd1acb73",
+      "eval/vision/run.py": "038218043c97f6328cd605b4bf14bc44b36c6cedb63dd0bdd92837b25ec82c00",
+      "src/vericlaim/specialists/vision/observations.py": "b30f283d96fbd5d134045f7941a27df1258c508c78cebd535b6540aa2298c05c",
+      "eval/vision/dml.py": "0df9d5fdaf4e1b57c0c2d2d9649807f0717ee6f715898da59f6adac8dda8f886"
+    },
+    "semantic_model": "qwen3-vl:4b",
+    "semantic_revision": "a1b29c246319cdcb1f3842f36d29f198f737c0cf516ba1bcba34b1b974e87980"
+  },
+  "demo_photo_sha256": "04cbf035c5dcd7e1f9cead14e45945bb6b93a4372a4b2013a2518dcd6094ad56"
+}

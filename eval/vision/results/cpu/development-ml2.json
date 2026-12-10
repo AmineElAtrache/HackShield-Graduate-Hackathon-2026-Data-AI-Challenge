@@ -1,0 +1,256 @@
+{
+  "model": "ml2",
+  "status": "measured",
+  "split": "development",
+  "sha256": "6e932c8b5d01682c718d469403f39ce7799dc4e8dc33a544673f03c044e7ece6",
+  "bytes": 23848884,
+  "device": "CPU",
+  "backend": "cpu",
+  "provider_events": null,
+  "resolution": 640,
+  "batch": 1,
+  "precision_mode": "fp32",
+  "native_classes": {
+    "0": "bosse",
+    "1": "dechirure",
+    "2": "phare_casse",
+    "3": "piece_manquante",
+    "4": "rayure_peinture",
+    "5": "trou",
+    "6": "vitre_brisee"
+  },
+  "mapped_categories": [
+    "broken_glass",
+    "broken_lamp",
+    "dent",
+    "missing_part",
+    "paint_scratch",
+    "puncture",
+    "tear"
+  ],
+  "load_s": 0.6172070000320673,
+  "images": 100,
+  "errors": 0,
+  "inconclusive_rate": 0.06,
+  "negative_images": 2,
+  "negative_fp_images": 0,
+  "negative_attempted": 2,
+  "mean_ms": 265.0786509597674,
+  "p95_ms": 324.96980996802444,
+  "peak_torch_mib": null,
+  "operating_point": {
+    "tp": 105,
+    "fp": 128,
+    "fn": 150,
+    "precision": 0.45064377682403434,
+    "recall": 0.4117647058823529,
+    "f1": 0.430327868852459,
+    "per_class": {
+      "broken_glass": {
+        "tp": 16,
+        "fp": 3,
+        "fn": 4,
+        "precision": 0.8421052631578947,
+        "recall": 0.8,
+        "f1": 0.8205128205128205
+      },
+      "broken_lamp": {
+        "tp": 6,
+        "fp": 1,
+        "fn": 6,
+        "precision": 0.8571428571428571,
+        "recall": 0.5,
+        "f1": 0.631578947368421
+      },
+      "dent": {
+        "tp": 11,
+        "fp": 27,
+        "fn": 41,
+        "precision": 0.2894736842105263,
+        "recall": 0.21153846153846154,
+        "f1": 0.24444444444444444
+      },
+      "missing_part": {
+        "tp": 13,
+        "fp": 4,
+        "fn": 3,
+        "precision": 0.7647058823529411,
+        "recall": 0.8125,
+        "f1": 0.7878787878787878
+      },
+      "paint_scratch": {
+        "tp": 39,
+        "fp": 64,
+        "fn": 66,
+        "precision": 0.3786407766990291,
+        "recall": 0.37142857142857144,
+        "f1": 0.375
+      },
+      "puncture": {
+        "tp": 10,
+        "fp": 11,
+        "fn": 6,
+        "precision": 0.47619047619047616,
+        "recall": 0.625,
+        "f1": 0.5405405405405406
+      },
+      "tear": {
+        "tp": 10,
+        "fp": 18,
+        "fn": 24,
+        "precision": 0.35714285714285715,
+        "recall": 0.29411764705882354,
+        "f1": 0.3225806451612903
+      }
+    },
+    "confusion_counts": [
+      {
+        "actual": "background",
+        "predicted": "broken_glass",
+        "count": 3
+      },
+      {
+        "actual": "background",
+        "predicted": "broken_lamp",
+        "count": 1
+      },
+      {
+        "actual": "background",
+        "predicted": "dent",
+        "count": 27
+      },
+      {
+        "actual": "background",
+        "predicted": "missing_part",
+        "count": 4
+      },
+      {
+        "actual": "background",
+        "predicted": "paint_scratch",
+        "count": 64
+      },
+      {
+        "actual": "background",
+        "predicted": "puncture",
+        "count": 11
+      },
+      {
+        "actual": "background",
+        "predicted": "tear",
+        "count": 18
+      },
+      {
+        "actual": "broken_glass",
+        "predicted": "background",
+        "count": 4
+      },
+      {
+        "actual": "broken_glass",
+        "predicted": "broken_glass",
+        "count": 16
+      },
+      {
+        "actual": "broken_lamp",
+        "predicted": "background",
+        "count": 6
+      },
+      {
+        "actual": "broken_lamp",
+        "predicted": "broken_lamp",
+        "count": 6
+      },
+      {
+        "actual": "dent",
+        "predicted": "background",
+        "count": 41
+      },
+      {
+        "actual": "dent",
+        "predicted": "dent",
+        "count": 11
+      },
+      {
+        "actual": "missing_part",
+        "predicted": "background",
+        "count": 3
+      },
+      {
+        "actual": "missing_part",
+        "predicted": "missing_part",
+        "count": 13
+      },
+      {
+        "actual": "paint_scratch",
+        "predicted": "background",
+        "count": 66
+      },
+      {
+        "actual": "paint_scratch",
+        "predicted": "paint_scratch",
+        "count": 39
+      },
+      {
+        "actual": "puncture",
+        "predicted": "background",
+        "count": 6
+      },
+      {
+        "actual": "puncture",
+        "predicted": "puncture",
+        "count": 10
+      },
+      {
+        "actual": "tear",
+        "predicted": "background",
+        "count": 24
+      },
+      {
+        "actual": "tear",
+        "predicted": "tear",
+        "count": 10
+      }
+    ]
+  },
+  "box": {
+    "map50_95": 0.3518792101160968,
+    "map50": 0.4924425641684691,
+    "per_class_ap": {
+      "broken_glass": 0.7549992499249923,
+      "broken_lamp": 0.37791205972398856,
+      "dent": 0.0825246439818587,
+      "missing_part": 0.5754714757190005,
+      "paint_scratch": 0.1589848241019169,
+      "puncture": 0.34605275377161776,
+      "tear": 0.16720946358930247
+    }
+  },
+  "common_box": {
+    "map50_95": 0.12075473404188777,
+    "map50": 0.24168932083397093,
+    "per_class_ap": {
+      "dent": 0.0825246439818587,
+      "paint_scratch": 0.1589848241019169
+    }
+  },
+  "common_mask": {
+    "map50_95": 0.0797507037582691,
+    "map50": 0.2212502870499556,
+    "per_class_ap": {
+      "dent": 0.06321122644452128,
+      "paint_scratch": 0.09629018107201695
+    }
+  },
+  "mask": {
+    "map50_95": 0.26018381777519173,
+    "map50": 0.4551549463351089,
+    "per_class_ap": {
+      "broken_glass": 0.5990907916341085,
+      "broken_lamp": 0.27351485148514854,
+      "dent": 0.06321122644452128,
+      "missing_part": 0.4600931164545026,
+      "paint_scratch": 0.09629018107201695,
+      "puncture": 0.216866988701529,
+      "tear": 0.11221956863451558
+    }
+  }
+}

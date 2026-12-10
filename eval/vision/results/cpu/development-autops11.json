@@ -1,0 +1,175 @@
+{
+  "model": "autops11",
+  "status": "measured",
+  "split": "development",
+  "sha256": "78e75d378a10db04ce83e5019ef37f42b211f99e9a8bf229352ffd1e4a78b50a",
+  "bytes": 20504413,
+  "device": "CPU",
+  "resolution": 640,
+  "batch": 1,
+  "precision_mode": "fp32",
+  "native_classes": {
+    "0": "dent",
+    "1": "scratch",
+    "2": "crack",
+    "3": "glass_shatter",
+    "4": "lamp_broken",
+    "5": "tire_flat"
+  },
+  "mapped_categories": [
+    "broken_glass",
+    "broken_lamp",
+    "dent",
+    "paint_scratch"
+  ],
+  "load_s": 0.5383287998847663,
+  "images": 100,
+  "errors": 0,
+  "inconclusive_rate": 0.17,
+  "negative_images": 2,
+  "negative_fp_images": 2,
+  "negative_attempted": 2,
+  "mean_ms": 222.2830740036443,
+  "p95_ms": 268.6078501399606,
+  "peak_torch_mib": null,
+  "operating_point": {
+    "tp": 44,
+    "fp": 109,
+    "fn": 145,
+    "precision": 0.2875816993464052,
+    "recall": 0.2328042328042328,
+    "f1": 0.2573099415204678,
+    "per_class": {
+      "broken_glass": {
+        "tp": 13,
+        "fp": 2,
+        "fn": 7,
+        "precision": 0.8666666666666667,
+        "recall": 0.65,
+        "f1": 0.7428571428571429
+      },
+      "broken_lamp": {
+        "tp": 3,
+        "fp": 11,
+        "fn": 9,
+        "precision": 0.21428571428571427,
+        "recall": 0.25,
+        "f1": 0.23076923076923078
+      },
+      "dent": {
+        "tp": 6,
+        "fp": 21,
+        "fn": 46,
+        "precision": 0.2222222222222222,
+        "recall": 0.11538461538461539,
+        "f1": 0.1518987341772152
+      },
+      "paint_scratch": {
+        "tp": 22,
+        "fp": 75,
+        "fn": 83,
+        "precision": 0.2268041237113402,
+        "recall": 0.20952380952380953,
+        "f1": 0.21782178217821782
+      }
+    },
+    "confusion_counts": [
+      {
+        "actual": "background",
+        "predicted": "broken_glass",
+        "count": 2
+      },
+      {
+        "actual": "background",
+        "predicted": "broken_lamp",
+        "count": 11
+      },
+      {
+        "actual": "background",
+        "predicted": "dent",
+        "count": 21
+      },
+      {
+        "actual": "background",
+        "predicted": "paint_scratch",
+        "count": 75
+      },
+      {
+        "actual": "broken_glass",
+        "predicted": "background",
+        "count": 7
+      },
+      {
+        "actual": "broken_glass",
+        "predicted": "broken_glass",
+        "count": 13
+      },
+      {
+        "actual": "broken_lamp",
+        "predicted": "background",
+        "count": 9
+      },
+      {
+        "actual": "broken_lamp",
+        "predicted": "broken_lamp",
+        "count": 3
+      },
+      {
+        "actual": "dent",
+        "predicted": "background",
+        "count": 46
+      },
+      {
+        "actual": "dent",
+        "predicted": "dent",
+        "count": 6
+      },
+      {
+        "actual": "paint_scratch",
+        "predicted": "background",
+        "count": 83
+      },
+      {
+        "actual": "paint_scratch",
+        "predicted": "paint_scratch",
+        "count": 22
+      }
+    ]
+  },
+  "box": {
+    "map50_95": 0.18241325390170032,
+    "map50": 0.26571266151678863,
+    "per_class_ap": {
+      "broken_glass": 0.6135735571203674,
+      "broken_lamp": 0.030413175932977914,
+      "dent": 0.030763640126919782,
+      "paint_scratch": 0.05490264242653611
+    }
+  },
+  "common_box": {
+    "map50_95": 0.04283314127672794,
+    "map50": 0.11055655394134652,
+    "per_class_ap": {
+      "dent": 0.030763640126919782,
+      "paint_scratch": 0.05490264242653611
+    }
+  },
+  "common_mask": {
+    "map50_95": 0.022403142745255858,
+    "map50": 0.09392296356610488,
+    "per_class_ap": {
+      "dent": 0.024756779081074858,
+      "paint_scratch": 0.020049506409436865
+    }
+  },
+  "mask": {
+    "map50_95": 0.105585259183517,
+    "map50": 0.20315780102613645,
+    "per_class_ap": {
+      "broken_glass": 0.3687104938178136,
+      "broken_lamp": 0.008824257425742573,
+      "dent": 0.024756779081074858,
+      "paint_scratch": 0.020049506409436865
+    }
+  }
+}
