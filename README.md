@@ -4,7 +4,7 @@
 
 VeriClaim is an auto insurance claims prototype that reconciles declarations, policies, repair PDFs, vehicle photos and optional French or Moroccan Darija voice notes. Each saved decision cites its policy clauses and source evidence. Conflicting or incomplete evidence can hold payout and send a claim to review.
 
-**[Watch the full demo (7:21)](https://drive.google.com/file/d/1N3b-sCKGd4-rlHshwCEZaZ6KnWQW_Djh/view?usp=sharing)** · [English captions](submission/VeriClaim-Demo.en.srt) · [Short demo (2:50)](https://drive.google.com/file/d/13zaKuEY7FafDQQxwgusQGmK4yFWWWY-Y/view?usp=sharing) · [Submission report (PDF)](submission/VeriClaim-Innovators-Report.pdf)
+**[Watch the full demo (7:21)](https://drive.google.com/file/d/1N3b-sCKGd4-rlHshwCEZaZ6KnWQW_Djh/view?usp=sharing)** · [English captions](submission/VeriClaim-Demo.en.srt) · [Short demo (2:50)](https://drive.google.com/file/d/13zaKuEY7FafDQQxwgusQGmK4yFWWWY-Y/view?usp=sharing) · [Submission report (PDF)](submission/VeriClaim-Innovators-Report.pdf) · [Submission folder](submission/)
 
 ![VeriClaim decision showing a covered claim, a €1,550 eligible payout, and citations to clauses C-01 and C-05](submission/claim-decision.png)
 
