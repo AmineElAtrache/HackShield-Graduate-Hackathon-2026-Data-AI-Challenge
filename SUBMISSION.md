@@ -2,6 +2,8 @@
 
 Le prototype évalue un sinistre automobile à partir d'une déclaration, d'un devis et d'une photo. Il conserve les preuves, les clauses, le montant proposé et le résultat de la vérification. La branche de remise est `BRANCH_Innovators`. La remise officielle reste à effectuer.
 
+Le rapport public, les deux vidéos et les sous-titres sont regroupés dans le [dossier de soumission](submission/).
+
 ## Démonstration sur un autre ordinateur
 
 1. **Sans installation**, ouvrir la démonstration de 7 min 21 s, avec narration française et sous-titres anglais. Elle montre la décision, les conflits de preuves, la revue humaine et les résultats mesurés. [Démonstration complète (7:21)](https://drive.google.com/file/d/1N3b-sCKGd4-rlHshwCEZaZ6KnWQW_Djh/view?usp=sharing) · [Démonstration courte (2:50)](https://drive.google.com/file/d/13zaKuEY7FafDQQxwgusQGmK4yFWWWY-Y/view?usp=sharing) · [Devis original](demo/estimate-semantic.pdf) · [Décision enregistrée](demo/accepted-case.json)
