@@ -30,6 +30,8 @@ Les boîtes et les observations des photos de démonstration sont annotées à l
 
 Muse Wonder 1.0 et Muse Voice Transcribe sont des services hébergés. Les tests leur ont transmis exclusivement des éléments de dossiers synthétiques et des enregistrements synthétiques. Les 40 scénarios et les 42 requêtes attendent une relecture en aveugle. L'existence d'une citation est vérifiée par le système. Un lecteur doit encore confirmer que son contenu justifie la conclusion. [Protocole et limites](results/REPORT.md)
 
+Le champ `confidence` du [JSON de décision](results/example-decision.json) reste à `null`. VeriClaim vérifie la décision à partir des règles du contrat et des preuves citées sans estimer la probabilité qu’elle soit correcte. L’indice de risque de fraude est une mesure distincte.
+
 ## Étapes restant à valider
 
 | Priorité | Responsable | Critère de clôture |
@@ -50,6 +52,6 @@ La nouvelle validation a retrouvé les routes et conflits attendus sur **6/6 enr
 
 Le dossier de passation décrit la vérification CPU sur un autre ordinateur, la décision attendue sur l'export vision et la remise des réponses à la revue en aveugle. [Passation à Amine](results/AMINE_HANDOFF.md)
 
-## Fichiers remis séparément
+## Rapport public et démonstrations
 
-Le rapport PDF porte les coordonnées fournies à l'inscription et s'envoie séparément du code. Les captures et fichiers de montage se conservent en local sous `demo/video/`. Les deux démonstrations sont disponibles sur Google Drive. Les fichiers de sous-titres anglais se trouvent dans le dossier de soumission. [Version complète](https://drive.google.com/file/d/1N3b-sCKGd4-rlHshwCEZaZ6KnWQW_Djh/view?usp=sharing) · [Version courte](https://drive.google.com/file/d/13zaKuEY7FafDQQxwgusQGmK4yFWWWY-Y/view?usp=sharing) · [Sous-titres de la version complète](submission/VeriClaim-Demo.en.srt) · [Sous-titres de la version courte](submission/VeriClaim-Demo-Short.en.srt)
+Le [rapport PDF sur GitHub](submission/VeriClaim-Innovators-Report.pdf) est la version publique. Il indique les noms des membres de l’équipe et ne contient pas les coordonnées d’inscription. Si les organisateurs les demandent, une copie contenant ces coordonnées leur est remise via le canal officiel. Les captures et fichiers de montage se conservent en local sous `demo/video/`. Les deux démonstrations sont disponibles sur Google Drive. Les fichiers de sous-titres anglais se trouvent dans le dossier de soumission. [Version complète](https://drive.google.com/file/d/1N3b-sCKGd4-rlHshwCEZaZ6KnWQW_Djh/view?usp=sharing) · [Version courte](https://drive.google.com/file/d/13zaKuEY7FafDQQxwgusQGmK4yFWWWY-Y/view?usp=sharing) · [Sous-titres de la version complète](submission/VeriClaim-Demo.en.srt) · [Sous-titres de la version courte](submission/VeriClaim-Demo-Short.en.srt)
